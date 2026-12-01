@@ -17,6 +17,9 @@ from images.meaning import clean_meaning, image_meaning
         ("es", "ballena", ["whale"], "whale"),
         ("es", "vivir", ["to live", "to be alive"], "live"),
         ("es", "perro", ["dog, bitch"], "dog"),
+        # Merriam-Webster's Spanish: Spanish synonyms, a colon, then the English gloss.
+        ("es", "animar", ["alentar : to encourage"], "encourage"),
+        ("es", "alzar", ["elevar, levantar : to lift, to raise"], "lift"),
         ("ko", "개", ["dog"], "dog"),
         ("ko", "가게", ["shop; store"], "shop"),
         ("ko", "티셔츠", ["T-shirt"], "t-shirt"),
@@ -50,6 +53,8 @@ def test_an_english_word_with_an_unusable_name_falls_back_to_its_definitions():
         ("ｆｕｌｌ　ｗｉｄｔｈ", "full width"),  # NFKC
         ("¿qué?", "qué"),
         ("—", ""),
+        ("note:", "note"),  # nothing after the colon: what's before it is kept
+        ("a : b : the end", "end"),  # the last colon
     ],
 )
 def test_cleaning_one_text(text, cleaned):

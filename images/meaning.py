@@ -8,9 +8,10 @@ It fills the image search box, and later the generation prompt and the
 - Every other language: the first definition, since definitions are always
   English glosses (Spanish `rueda` → "wheel", Korean `바퀴` → "wheel").
 
-Each text is cleaned: parentheses dropped, cut at the first `;` or `,`
-(Spanish `perro` "dog, bitch" and Korean `개` "dog" both become "dog"),
-lowercased, a leading "to", "a", "an" or "the" dropped. When a text has
+Each text is cleaned: parentheses dropped, Spanish synonyms before a colon
+dropped (Merriam-Webster's "alentar : to encourage" → "to encourage"), cut
+at the first `;` or `,` (Spanish `perro` "dog, bitch" and Korean `개` "dog"
+both become "dog"), lowercased, a leading "to", "a", "an" or "the" dropped. When a text has
 nothing left, e.g. krdict's "(no equivalent expression)", the next
 definition is tried. A word with nothing usable gets "" and the user types
 the query.
@@ -42,6 +43,11 @@ def clean_meaning(text: str) -> str:
     """One definition (or headword) cleaned as described above, at most `MAX_QUERY_LENGTH` characters."""
     text = unicodedata.normalize("NFKC", text)
     text = _BRACKETED.sub(" ", text)
+    # Merriam-Webster's Spanish definitions put Spanish synonyms before a colon
+    # and the English gloss after it: "elevar, levantar : to lift, to raise".
+    _, colon, gloss = text.rpartition(":")
+    if colon and gloss.strip():
+        text = gloss
     text = _FIRST_ITEM.split(text, maxsplit=1)[0]
     text = " ".join(text.lower().split()).strip(_EDGE_PUNCTUATION)
     # Needs a word after it ("to live"), so "to" alone stays.
