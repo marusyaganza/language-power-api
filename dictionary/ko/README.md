@@ -23,6 +23,7 @@ Unlike English and Spanish, Korean doesn't call an API. The dictionary has an Op
 
 - Every kind of entry with an English meaning: words, phrases, idioms, proverbs and grammar patterns (`unit`). Entries without English (about 1,700) are left out.
 - Per meaning: the short English translation (`en`), the English definition (`en_def`) and up to 3 Korean examples (sentences first, then phrases; dialogues are left out).
+- Per entry: the first 10 meanings (the most common come first), and at most 10 examples in all, every meaning's first example before any meaning's second. Saved words allow at most 10 definitions, and a few common words have dozens of meanings and examples.
 - `forms`: other ways the headword is written, so searches find them: conjugated and contracted forms, and idioms or proverbs without their notation (`진땀(을) 빼다[뽑다/흘리다]` is also found as 진땀 빼다, 진땀을 흘리다, ...).
 - `key`: the entry's id for a single word, the id and headword for anything else (`16391:가난이 죄다`), because idioms and proverbs reuse the id of the word they're built on. Saved words keep it as their `uuid`.
 - The import strips a few control characters the download contains (they stop an XML parser), and only rewrites rows that changed.
