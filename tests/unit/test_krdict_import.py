@@ -7,7 +7,7 @@ from the dictionary.
 
 import pytest
 
-from dictionary.ko.import_krdict import ImportStats, KrdictFormatError, read_entries
+from dictionary.ko.import_krdict import MAX_EXAMPLES, MAX_MEANINGS, ImportStats, KrdictFormatError, read_entries
 
 HEADER = '<?xml version="1.0" encoding="UTF-8"?>\n<LexicalResource dtdVersion="16"><Lexicon>'
 FOOTER = "</Lexicon></LexicalResource>"
@@ -148,6 +148,27 @@ def test_examples_are_sentences_first_then_phrases_at_most_three_and_no_dialogue
     [row], _ = read(tmp_path, entry(906, "말", sense(english("word"), *examples)))
 
     assert row["senses"][0]["examples"] == ["문장 하나.", "문장 둘.", "구 하나."]
+
+
+def test_an_entry_keeps_its_first_ten_meanings(tmp_path):
+    meanings = [sense(english(f"meaning {n}")) for n in range(1, 13)]
+    [row], _ = read(tmp_path, entry(907, "내다", *meanings, pos="동사"))
+
+    assert [s["en"] for s in row["senses"]] == [f"meaning {n}" for n in range(1, MAX_MEANINGS + 1)]
+
+
+def test_an_entry_keeps_ten_examples_in_all_each_meaning_getting_one_before_any_gets_a_second(tmp_path):
+    meanings = [
+        sense(english(f"meaning {n}"), *(example("문장", f"뜻 {n} 문장 {i}.") for i in range(1, 4)))
+        for n in range(1, 5)
+    ]
+    [row], _ = read(tmp_path, entry(908, "가다", *meanings, pos="동사"))
+
+    kept = [s["examples"] for s in row["senses"]]
+    assert sum(len(examples) for examples in kept) == MAX_EXAMPLES
+    # 4 meanings with 3 examples each: two rounds of 4, then the first two meanings get a third.
+    assert [len(examples) for examples in kept] == [3, 3, 2, 2]
+    assert kept[3] == ["뜻 4 문장 1.", "뜻 4 문장 2."]
 
 
 def test_conjugated_and_contracted_forms_are_kept_once(tmp_path):

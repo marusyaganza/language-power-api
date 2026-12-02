@@ -37,7 +37,12 @@ from dictionary.ko.models import UNITS, DictionaryImport, KrdictEntry
 SOURCE = "krdict"
 LEVELS = ("초급", "중급", "고급")
 NO_PART_OF_SPEECH = "품사 없음"
-MAX_EXAMPLES = 3  # per meaning: enough for a learner, and well within quotation
+# Kept per entry. Saved words allow at most 10 definitions (words.schemas), and
+# a few common words have dozens of meanings (내다: 31) and examples (가다: 99),
+# which no card needs; fewer also makes the table smaller and searches lighter.
+MAX_MEANINGS = 10  # the dictionary lists the most common meanings first
+MAX_EXAMPLES = 10  # for the whole entry
+MAX_EXAMPLES_PER_MEANING = 3  # enough for a learner, and well within quotation
 MAX_SPELLINGS = 32  # per headword; the longest proverbs combine several alternatives
 BATCH_SIZE = 1000
 
@@ -105,7 +110,7 @@ def _entry_row(entry: ET.Element, stats: ImportStats) -> dict | None:
     if not word:
         raise KrdictFormatError(f"Entry {entry_id} has no word")
 
-    senses = [sense for s in entry.findall("Sense") if (sense := _sense(s)) is not None]
+    senses = [sense for s in entry.findall("Sense") if (sense := _sense(s)) is not None][:MAX_MEANINGS]
     if not senses:
         stats.skipped["no English meaning"] += 1
         return None
@@ -122,8 +127,24 @@ def _entry_row(entry: ET.Element, stats: ImportStats) -> dict | None:
         "level": level if level in LEVELS else None,  # 없음 (none) or missing
         "pronunciation": _pronunciation(entry),
         "forms": _forms(entry, word),
-        "senses": senses,
+        "senses": _limit_examples(senses),
     }
+
+
+def _limit_examples(senses: list[dict]) -> list[dict]:
+    """The meanings with at most MAX_EXAMPLES examples in all.
+
+    Taken a round at a time (every meaning's first example, then every one's
+    second, ...), so later meanings keep one too.
+    """
+    kept = [0] * len(senses)
+    total = 0
+    for round_number in range(MAX_EXAMPLES_PER_MEANING):
+        for i, sense in enumerate(senses):
+            if total < MAX_EXAMPLES and round_number < len(sense["examples"]):
+                kept[i] += 1
+                total += 1
+    return [{**sense, "examples": sense["examples"][:count]} for sense, count in zip(senses, kept, strict=True)]
 
 
 def _feats(element: ET.Element) -> dict[str, str]:
@@ -143,7 +164,11 @@ def _sense(sense: ET.Element) -> dict | None:
             feats = _feats(example)
             if feats.get("type") == kind and feats.get("example"):
                 examples.append(feats["example"])
-    return {"en": english["lemma"], "en_def": english.get("definition"), "examples": examples[:MAX_EXAMPLES]}
+    return {
+        "en": english["lemma"],
+        "en_def": english.get("definition"),
+        "examples": examples[:MAX_EXAMPLES_PER_MEANING],
+    }
 
 
 def _pronunciation(entry: ET.Element) -> str | None:
