@@ -1,0 +1,59 @@
+# Publish the API image to GitHub's container registry, for the client repo's
+# end-to-end tests: they run this image in mock mode (USE_MOCKS=true), with
+# Postgres and Redis as service containers. Deployments don't use it; they
+# build their own image in deploy.yml.
+#
+# Runs on every push to main once CI passes, and by hand from any branch:
+# Actions → Publish image → Run workflow. Tags: the commit SHA, and the branch
+# name (`main`). The client pins a SHA, so a new image never changes its tests
+# until it opts in.
+#
+# One-time setup, in the package's settings on GitHub (after the first run):
+# Manage Actions access → add language-power-client with the Read role, so
+# its workflow can pull the image with its own GITHUB_TOKEN.
+name: Publish image
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-image-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  tests:
+    uses: ./.github/workflows/ci.yml
+
+  publish:
+    needs: tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Log in to the container registry
+        run: echo "$GITHUB_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      # Registry names must be lowercase; the owner name may not be.
+      # GIT_SHA becomes SENTRY_RELEASE in the image (see Dockerfile); harmless
+      # here, since the tests set no Sentry DSN.
+      - name: Build and push the image
+        run: |
+          IMAGE="ghcr.io/${GITHUB_REPOSITORY,,}"
+          BRANCH_TAG="${GITHUB_REF_NAME//\//-}"
+          docker build --build-arg GIT_SHA="$GITHUB_SHA" \
+            --tag "$IMAGE:$GITHUB_SHA" --tag "$IMAGE:$BRANCH_TAG" .
+          docker push "$IMAGE:$GITHUB_SHA"
+          docker push "$IMAGE:$BRANCH_TAG"
+          echo "Published $IMAGE:$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
