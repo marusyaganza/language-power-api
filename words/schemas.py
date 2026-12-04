@@ -131,9 +131,13 @@ class VocabularyPage(BaseModel):
 
 
 class ImagePick(BaseModel):
-    """An image picked from GET /images/search: where it was found, and its id there."""
+    """An image picked from GET /images/search: where it was found, and its id there.
 
-    source: ImageSource
+    Or, with source "used", an image from GET /images/suggestions' `used_before`:
+    the id is the word it's saved with.
+    """
+
+    source: ImageSource | Literal["used"]
     id: str = Field(max_length=MAX_IMAGE_ID_LENGTH, pattern=r"^[A-Za-z0-9_-]+$")
 
 

@@ -383,3 +383,166 @@ async def test_a_failed_upload_is_503_and_changes_nothing(client, images_on, dow
     assert response.status_code == 503
     assert "couldn't be stored" in response.json()["detail"]
     assert await unchanged(client, word)
+
+
+# --------------------------------------------------------------------------- #
+# Used before: an image picked for one word, offered for others of the same meaning
+# --------------------------------------------------------------------------- #
+
+
+async def used_before(client, word_id) -> list[dict]:
+    response = await client.get("/images/suggestions", params={"word_id": word_id})
+    assert response.status_code == 200
+    return response.json()["used_before"]
+
+
+async def picked(client, name, defs, *, language="es", index=0) -> dict:
+    """A word saved with the `index`-th search result picked as its image."""
+    word = await save_word(client, name, language=language, defs=defs)
+    hit = await found(client, index=index)
+    response = await edit(client, word["id"], img_pick={"source": "pixabay", "id": hit["id"]})
+    assert response.status_code == 200
+    return response.json()
+
+
+async def test_an_image_picked_for_a_meaning_is_offered_across_languages(client, images_on, downloads):
+    gannet = await picked(client, "gannet", ["a large seabird"], language="en")
+    alcatraz = await save_word(client, "alcatraz", defs=["gannet"])
+
+    assert await used_before(client, alcatraz["id"]) == [{"word_id": gannet["id"], "img_url": gannet["img_url"]}]
+
+
+async def test_the_meaning_is_the_words_not_a_close_one(client, images_on, downloads):
+    await picked(client, "perro", ["dog"])
+    cachorro = await save_word(client, "cachorro", defs=["puppy"])
+
+    assert await used_before(client, cachorro["id"]) == []
+
+
+async def test_the_meaning_is_taken_after_the_edits_defs(client, images_on, downloads):
+    word = await save_word(client, "can", defs=["dog"])
+    hit = await found(client)
+    await edit(client, word["id"], img_pick={"source": "pixabay", "id": hit["id"]}, defs=["hound"])
+
+    for name, meaning, offered in (("perro", "dog", False), ("sabueso", "hound", True)):
+        other = await save_word(client, name, defs=[meaning])
+        assert bool(await used_before(client, other["id"])) is offered
+
+
+async def test_another_users_images_are_never_offered(client, make_client, images_on, downloads):
+    other = make_client()
+    await signup(other)
+    await picked(other, "perro", ["dog"])
+    can = await save_word(client, "can", defs=["dog"])
+
+    assert await used_before(client, can["id"]) == []
+
+
+async def test_typed_and_removed_images_arent_offered(client, images_on, downloads):
+    typed = await picked(client, "perro", ["dog"])
+    removed = await picked(client, "can", ["dog"], index=1)
+    await edit(client, typed["id"], img_url="https://example.com/dog.jpg")
+    await edit(client, removed["id"], img_url=None)
+    chucho = await save_word(client, "chucho", defs=["dog"])
+
+    assert await used_before(client, chucho["id"]) == []
+
+
+async def test_resending_the_same_url_keeps_the_image_offered(client, images_on, downloads):
+    """The edit form sends img_url back unchanged with every save."""
+    perro = await picked(client, "perro", ["dog"])
+    await edit(client, perro["id"], img_url=perro["img_url"], defs=["dog", "hound"])
+    can = await save_word(client, "can", defs=["dog"])
+
+    assert [used["word_id"] for used in await used_before(client, can["id"])] == [perro["id"]]
+
+
+async def test_the_word_itself_and_its_own_image_arent_offered(client, images_on, downloads):
+    perro = await picked(client, "perro", ["dog"])
+    can = await picked(client, "can", ["dog"])  # the same image as perro
+    chucho = await picked(client, "chucho", ["dog"], index=1)
+
+    assert await used_before(client, perro["id"]) == [{"word_id": chucho["id"], "img_url": chucho["img_url"]}]
+    assert [used["word_id"] for used in await used_before(client, can["id"])] == [chucho["id"]]
+
+
+async def test_at_most_three_images_each_once_newest_first(client, images_on, downloads):
+    words = [await picked(client, f"perro{index}", ["dog"], index=index) for index in range(4)]
+    again = await picked(client, "can", ["dog"], index=3)  # the newest image a second time
+    chucho = await save_word(client, "chucho", defs=["dog"])
+
+    assert await used_before(client, chucho["id"]) == [
+        {"word_id": again["id"], "img_url": again["img_url"]},
+        {"word_id": words[2]["id"], "img_url": words[2]["img_url"]},
+        {"word_id": words[1]["id"], "img_url": words[1]["img_url"]},
+    ]
+
+
+async def test_a_word_without_a_meaning_is_offered_nothing(client, images_on, downloads):
+    await picked(client, "그", ["(no equivalent expression)"], language="ko")
+    other = await save_word(client, "그것", language="ko", defs=["(no equivalent expression)"])
+
+    assert await used_before(client, other["id"]) == []
+
+
+async def test_reusing_an_image_copies_its_url_without_a_download(client, images_on, downloads, media_storage):
+    perro = await picked(client, "perro", ["dog"])
+    files, downloads_before = dict(media_storage.files), len(downloads)
+    can = await save_word(client, "can", defs=["dog"], img_desc="old")
+
+    response = await edit(client, can["id"], img_pick={"source": "used", "id": str(perro["id"])})
+
+    assert response.status_code == 200
+    assert response.json()["img_url"] == perro["img_url"]
+    assert response.json()["img_desc"] is None  # described the previous image (none)
+    assert (media_storage.files, len(downloads)) == (files, downloads_before)
+
+
+async def test_a_reused_image_is_filed_under_the_new_words_meaning(client, images_on, downloads):
+    perro = await picked(client, "perro", ["dog"])
+    can = await save_word(client, "can", defs=["hound"])
+    await edit(client, can["id"], img_pick={"source": "used", "id": str(perro["id"])})
+    sabueso = await save_word(client, "sabueso", defs=["hound"])
+
+    assert await used_before(client, sabueso["id"]) == [{"word_id": can["id"], "img_url": perro["img_url"]}]
+
+
+async def test_reuse_works_where_image_search_is_off(client, images_on, downloads, monkeypatch):
+    """It only copies a URL the user already has, like typing it."""
+    perro = await picked(client, "perro", ["dog"])
+    can = await save_word(client, "can", defs=["dog"])
+    monkeypatch.setattr(settings, "image_search_providers", [])
+
+    response = await edit(client, can["id"], img_pick={"source": "used", "id": str(perro["id"])})
+
+    assert response.json()["img_url"] == perro["img_url"]
+
+
+@pytest.mark.parametrize("image_id", ["999999", "abc", "2147483648", "9" * 64])
+async def test_reusing_from_a_missing_word_is_409(client, images_on, image_id):
+    word = await save_word(client, "perro", defs=["dog"], img_url="https://example.com/old.jpg")
+
+    response = await edit(client, word["id"], img_pick={"source": "used", "id": image_id}, defs=["changed"])
+
+    assert response.status_code == 409
+    assert "pick another" in response.json()["detail"]
+    assert await unchanged(client, word)
+
+
+async def test_reusing_another_users_image_is_409(client, make_client, images_on, downloads):
+    other = make_client()
+    await signup(other)
+    theirs = await picked(other, "perro", ["dog"])
+    word = await save_word(client, "can", defs=["dog"])
+
+    response = await edit(client, word["id"], img_pick={"source": "used", "id": str(theirs["id"])})
+
+    assert response.status_code == 409
+    assert (await vocabulary_word(client))["img_url"] is None
+
+
+async def test_reusing_from_a_word_without_an_image_is_409(client, images_on):
+    bare = await save_word(client, "perro", defs=["dog"])
+    word = await save_word(client, "can", defs=["dog"])
+
+    assert (await edit(client, word["id"], img_pick={"source": "used", "id": str(bare["id"])})).status_code == 409

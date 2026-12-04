@@ -41,7 +41,7 @@ class WordNotFoundError(ImagesError):
 
 @dataclass(frozen=True)
 class UsedImage:
-    """An image already saved with another of the user's words of the same meaning (I9)."""
+    """An image already picked for another of the user's words of the same meaning."""
 
     word_id: int
     img_url: str
@@ -77,9 +77,11 @@ async def search(query: str, page: int, image_type: ImageType) -> ImageResults:
 
 
 async def suggestions(db: AsyncSession, user_id: int, word_id: int) -> Suggestions:
-    """What the picker starts with for one of the user's words: the query (its English meaning).
+    """What the picker starts with for one of the user's words.
 
-    `used_before` stays empty until "Used before" is built (I9).
+    The query is its English meaning (images/meaning.py). `used_before` are
+    images the user picked for other words with that same meaning, to reuse
+    with no search and no new file.
 
     Raises:
         WordNotFoundError: no such word, or it belongs to another user.
@@ -88,4 +90,6 @@ async def suggestions(db: AsyncSession, user_id: int, word_id: int) -> Suggestio
         word = await words_service.get_word(db, user_id, word_id)
     except words_service.WordNotFoundError as exc:
         raise WordNotFoundError("Word not found") from exc
-    return Suggestions(query=image_meaning(word.language, word.name, word.defs))
+    meaning = image_meaning(word.language, word.name, word.defs)
+    used = await words_service.images_for_meaning(db, user_id, word, meaning)
+    return Suggestions(query=meaning, used_before=[UsedImage(word_id, img_url) for word_id, img_url in used])

@@ -60,6 +60,36 @@ async def get_word(db: AsyncSession, user_id: int, word_id: int) -> Word | None:
     )
 
 
+async def get_img_url(db: AsyncSession, user_id: int, word_id: int) -> str | None:
+    """The image of one of the user's words; None if it has none, doesn't exist or isn't theirs."""
+    return await db.scalar(select(Word.img_url).where(Word.id == word_id, Word.user_id == user_id))
+
+
+async def get_images_for_meaning(
+    db: AsyncSession, user_id: int, meaning: str, *, exclude_img_url: str | None, limit: int
+) -> list[Row[tuple[int, str]]]:
+    """(word id, img_url) of the user's images picked for `meaning`, each image once, newest word first.
+
+    A word with `img_meaning` always has an `img_url`: changing or removing
+    the image clears the meaning (words/service.py).
+    """
+    conditions = [Word.user_id == user_id, Word.img_meaning == meaning]
+    if exclude_img_url is not None:
+        conditions.append(Word.img_url != exclude_img_url)
+    # One row per image: its newest word (DISTINCT ON keeps the first row of each img_url).
+    newest = (
+        select(Word.id, Word.img_url, Word.created_at)
+        .where(*conditions)
+        .distinct(Word.img_url)
+        .order_by(Word.img_url, Word.created_at.desc(), Word.id.desc())
+        .subquery()
+    )
+    rows = await db.execute(
+        select(newest.c.id, newest.c.img_url).order_by(newest.c.created_at.desc(), newest.c.id.desc()).limit(limit)
+    )
+    return list(rows.all())
+
+
 async def get_word_ids(
     db: AsyncSession,
     user_id: int,
