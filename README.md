@@ -196,6 +196,8 @@ New migrations are linted and formatted by ruff as Alembic writes them.
 
 CI runs ruff and then the whole suite against PostgreSQL and Redis containers on every pull request and every push to `main`, and [pip-audit](https://pypi.org/project/pip-audit/) checks the pinned dependencies for known vulnerabilities. No type checker is configured yet.
 
+Every new pull request also gets an AI review: Claude (through [Claude Code GitHub Actions](https://code.claude.com/docs/en/github-actions)) posts its findings as comments, following the rules and the review priorities in [`CLAUDE.md`](CLAUDE.md). Commenting `@claude` on a pull request asks it for another look or a question answered. It only comments: it can't edit, commit or push, and it never blocks a merge.
+
 ## API overview
 
 - **Authentication:** server-side sessions. Logging in stores a random session id in Redis and sends it in an `HttpOnly`, `SameSite=Lax` cookie. Sessions last 30 days from login, however active the user is; logging out ends one at once. Passwords are hashed with bcrypt.
