@@ -6,6 +6,8 @@ Terms that shape this class (API docs, read 2026-11-08):
 - Result URLs may be shown "for temporarily displaying search results", but
   not hotlinked for good: a picked image is downloaded and stored.
 - `webformatURL` is valid for 24 hours, so `get` asks again at save time.
+- An id it doesn't have answers 400 "[ERROR 400] Image #<id> does not exist."
+  (checked 2026-12-03), not an empty list: `get` returns None for it.
 - At most 500 results per query can be paged through (`totalHits`).
 - Show where images come from whenever results are displayed (the client's job).
 """
@@ -19,6 +21,11 @@ from images.base import ImageSearch, ImageSearchBusyError, ImageSearchError, Ima
 from images.results import PAGE_SIZE, ImageHit, ImageResults
 
 logger = logging.getLogger(__name__)
+
+
+class _ImageNotFoundError(ImageSearchError):
+    """Pixabay has no image with the requested id."""
+
 
 API_URL = "https://pixabay.com/api/"
 REQUEST_TIMEOUT_SECONDS = 10
@@ -52,7 +59,11 @@ class PixabayImageSearch(ImageSearch):
         # Pixabay's ids are numbers; anything else can't be one, so don't ask.
         if not image_id.isascii() or not image_id.isdigit():
             return None
-        hits = _hits(await self._request({"id": image_id}))
+        try:
+            data = await self._request({"id": image_id})
+        except _ImageNotFoundError:
+            return None
+        hits = _hits(data)
         return next((hit for hit in hits if hit.id == image_id), None)
 
     async def _request(self, params: dict) -> dict:
@@ -72,6 +83,8 @@ class PixabayImageSearch(ImageSearch):
             raise ImageSearchError(f"Pixabay request failed: {type(exc).__name__}") from None
         if resp.status_code == 429:
             raise ImageSearchBusyError("Pixabay refused the request: too many requests")
+        if resp.status_code == 400 and "does not exist" in resp.text:
+            raise _ImageNotFoundError("Pixabay has no image with this id")
         if resp.status_code != 200:
             raise ImageSearchError(f"Pixabay answered with status {resp.status_code}")
         try:

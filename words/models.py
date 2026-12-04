@@ -1,7 +1,7 @@
 from datetime import date, datetime
 from typing import TYPE_CHECKING
 
-from sqlalchemy import CheckConstraint, DateTime, ForeignKey, String, UniqueConstraint, false
+from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, String, UniqueConstraint, false
 from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy.sql import func
@@ -19,6 +19,8 @@ class Word(Base):
         UniqueConstraint("user_id", "uuid", name="uq_user_word_uuid"),
         CheckConstraint("array_length(defs, 1) IS NOT NULL", name="ck_words_defs_not_empty"),
         CheckConstraint("gender IN ('masculine', 'feminine', 'both')", name="ck_words_gender"),
+        # "Used before" in the image picker: the user's images for one meaning.
+        Index("ix_words_user_id_img_meaning", "user_id", "img_meaning"),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True, index=True)
@@ -34,6 +36,9 @@ class Word(Base):
     transcription: Mapped[str | None]
     img_url: Mapped[str | None]
     img_desc: Mapped[str | None]  # caption of img_url
+    # `image_meaning(...)` of the word when img_url was picked in the image
+    # picker; None for a typed URL or no image (images/meaning.py).
+    img_meaning: Mapped[str | None]
     gender: Mapped[str | None]  # "masculine" | "feminine" | "both" | None
     offensive: Mapped[bool] = mapped_column(default=False, server_default=false())  # dictionary label
 

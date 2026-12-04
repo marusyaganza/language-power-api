@@ -35,6 +35,7 @@ from core.media_storage import StorageError
 from dictionary.base import DictionaryError
 from dictionary.providers import PROVIDERS
 from images import picks as image_picks
+from images.meaning import image_meaning
 from settings import settings
 from words import repository
 from words.models import Example, Word
@@ -78,6 +79,7 @@ __all__ = [
 ]
 
 VOCABULARY_PAGE_SIZE = 10
+USED_IMAGES_LIMIT = 3  # "Used before" images offered in the picker
 
 
 # --------------------------------------------------------------------------- #
@@ -337,7 +339,13 @@ async def update_word(db: AsyncSession, user_id: int, word_id: int, payload: Wor
 
     `img_pick` (an image from GET /images/search) works the same way: the
     image is looked up again at its source, downloaded, converted and stored,
-    and its URL becomes `img_url`, also before the commit.
+    and its URL becomes `img_url`, also before the commit. A pick with source
+    "used" (from GET /images/suggestions) copies the `img_url` of another of
+    the user's words instead: nothing is downloaded or stored.
+
+    A picked image is filed under the word's meaning (`img_meaning`, computed
+    after the new `defs`), so the picker can offer it for the user's other
+    words of the same meaning. A typed or removed `img_url` has no meaning.
 
     Raises:
         WordNotFoundError: the user has no saved word with this id.
@@ -345,7 +353,8 @@ async def update_word(db: AsyncSession, user_id: int, word_id: int, payload: Wor
         GeneratedAudioExpiredError: the token is unknown (expired, or not the user's).
         GeneratedAudioMismatchError: the token's audio is for another word.
         ImageSearchOffError: `img_pick` sent where its source isn't offered.
-        PickedImageGoneError: the picked image is gone from its source.
+        PickedImageGoneError: the picked image is gone from its source, or
+            the "used" word isn't the user's or has no image anymore.
         PickedImageUnavailableError: the picked image couldn't be fetched.
         MediaStorageUnavailableError: the audio or image couldn't be uploaded.
     """
@@ -357,7 +366,9 @@ async def update_word(db: AsyncSession, user_id: int, word_id: int, payload: Wor
     if payload.audio_token is not None:
         generated_audio_url = await _store_generated_audio(user_id, word, payload.audio_token)
     picked_img_url = None
-    if payload.img_pick is not None:
+    if payload.img_pick is not None and payload.img_pick.source == "used":
+        picked_img_url = await _used_img_url(db, user_id, payload.img_pick.id)
+    elif payload.img_pick is not None:
         picked_img_url = await _store_picked_image(word, payload.img_pick.source, payload.img_pick.id)
 
     if payload.defs is not None:
@@ -368,6 +379,7 @@ async def update_word(db: AsyncSession, user_id: int, word_id: int, payload: Wor
         word.audio_url = payload.audio_url
     if picked_img_url is not None:
         _set_img_url(word, picked_img_url, img_desc_sent="img_desc" in sent)
+        word.img_meaning = image_meaning(word.language, word.name, word.defs) or None
     elif "img_url" in sent:
         _set_img_url(word, payload.img_url, img_desc_sent="img_desc" in sent)
     if "img_desc" in sent:
@@ -400,11 +412,40 @@ async def _store_generated_audio(user_id: int, word: Word, token: str) -> str:
 
 
 def _set_img_url(word: Word, img_url: str | None, *, img_desc_sent: bool) -> None:
-    """A new image clears the old description, unless a new one is sent with it."""
+    """A new image clears the old description (unless a new one is sent with it) and meaning."""
     if img_url != word.img_url:
         word.img_url = img_url
+        word.img_meaning = None
         if not img_desc_sent:
             word.img_desc = None
+
+
+# Postgres' `integer`, the type of words.id: a larger number can't be one.
+_MAX_WORD_ID = 2**31 - 1
+
+
+async def _used_img_url(db: AsyncSession, user_id: int, word_id: str) -> str:
+    """The image of the user's word `word_id`, to reuse ("Used before")."""
+    img_url = None
+    if word_id.isascii() and word_id.isdigit() and int(word_id) <= _MAX_WORD_ID:
+        img_url = await repository.get_img_url(db, user_id, int(word_id))
+    if img_url is None:
+        raise PickedImageGoneError("That image isn't saved with your words anymore, pick another")
+    return img_url
+
+
+async def images_for_meaning(db: AsyncSession, user_id: int, word: Word, meaning: str) -> list[tuple[int, str]]:
+    """(word id, img_url) of up to 3 images the user picked for `meaning`, newest first.
+
+    Leaves out the image `word` already has (and so `word` itself). "" means
+    no meaning: nothing.
+    """
+    if not meaning:
+        return []
+    rows = await repository.get_images_for_meaning(
+        db, user_id, meaning, exclude_img_url=word.img_url, limit=USED_IMAGES_LIMIT
+    )
+    return [(row.id, row.img_url) for row in rows]
 
 
 async def _store_picked_image(word: Word, source: str, image_id: str) -> str:

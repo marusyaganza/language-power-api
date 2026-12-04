@@ -158,7 +158,9 @@ async def edit_word(
     With `img_pick` (an image from GET /images/search), the server downloads
     that image and stores a 512 px copy as the word's own: 409 if the source
     no longer has it (pick another), 422 where image search is off, 503 if it
-    couldn't be fetched or stored (save again).
+    couldn't be fetched or stored (save again). With `img_pick` source "used"
+    (from GET /images/suggestions' `used_before`), the image of that word of
+    yours is reused: 409 if it's gone (pick another).
     """
     with _http_errors():
         return await service.update_word(db, current_user.id, word_id, payload)

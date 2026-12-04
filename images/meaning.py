@@ -1,7 +1,7 @@
 """A word's meaning in a few English words: what to search an image for.
 
 It fills the image search box, and later the generation prompt and the
-"Used before" key (I9), so the rules live here only, on the server.
+"Used before" key (`words.img_meaning`), so the rules live here only, on the server.
 
 - English: the headword (`wheel`). Its dictionary definitions are long
   sentences, and the word itself is already English.

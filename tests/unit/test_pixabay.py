@@ -107,6 +107,29 @@ async def test_get_of_an_image_pixabay_doesnt_have_is_none(answer):
     assert await pixabay().get("42") is None
 
 
+async def test_get_of_an_id_pixabay_says_doesnt_exist_is_none(serve):
+    """What Pixabay really answers for a missing id (checked 2026-12-03)."""
+    serve(lambda request: httpx.Response(400, text="[ERROR 400] Image #99999999999 does not exist."))
+
+    assert await pixabay().get("99999999999") is None
+
+
+async def test_get_answered_another_400_is_an_error_not_a_missing_image(serve):
+    """A bad key must not look like a vanished image (the save would say "pick another")."""
+    serve(lambda request: httpx.Response(400, text="[ERROR 400] Invalid or missing API key"))
+
+    with pytest.raises(ImageSearchError):
+        await pixabay().get("42")
+
+
+async def test_a_search_answered_does_not_exist_is_still_an_error(serve):
+    """Only `get` reads "does not exist" as "no such image"; a search with that answer is a failure."""
+    serve(lambda request: httpx.Response(400, text="[ERROR 400] Image #1 does not exist."))
+
+    with pytest.raises(ImageSearchError):
+        await pixabay()._search_raw("dog", 1, ImageType.ALL)
+
+
 # --------------------------------------------------------------------------- #
 # Answers
 # --------------------------------------------------------------------------- #

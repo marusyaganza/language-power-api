@@ -37,5 +37,6 @@ class UsedImageOut(BaseModel):
 class ImageSuggestionsOut(BaseModel):
     # The word's English meaning, to start the search box with; "" if it has none usable.
     query: str
-    # Images already saved with the user's words of the same meaning (empty for now).
+    # Images picked for the user's other words of the same meaning, newest first (at most 3).
+    # Saved with img_pick {"source": "used", "id": str(word_id)}.
     used_before: list[UsedImageOut]
