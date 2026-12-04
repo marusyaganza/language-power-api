@@ -1,10 +1,14 @@
 # Lint, then unit and API tests against real Postgres and Redis containers,
 # and a dependency audit next to them.
-# Runs on every push and pull request, and as the first job of deploy.yml.
+# Runs on pull requests, on pushes to main (after a merge, for the badge),
+# and as the first job of deploy.yml. Not on pushes to other branches: a
+# branch with a pull request would otherwise run everything twice. A branch
+# without one isn't tested until its pull request is opened.
 name: CI
 
 on:
   push:
+    branches: [main]
   pull_request:
   workflow_call:
 
