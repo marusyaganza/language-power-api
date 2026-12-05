@@ -16,7 +16,7 @@ Third version of the Language Power application: a vocabulary trainer for Englis
 
 - In active development
 - Deployed privately for my own daily use, with signup closed
-- In beta, on the private deployment only: Korean, audio generation and image search, which are still experimental. The demo offers English and Spanish
+- In beta: Korean, on both deployments; audio generation and image search, which are still experimental, on the private deployment only
 - Public demo: [language-power.netlify.app](https://language-power.netlify.app/); see [Demo](#demo)
 - Not a public production service
 
@@ -28,7 +28,7 @@ The demo is a separate deployment of the same code, open to anyone who signs up.
 - accounts, with everything in them, are deleted after 24 hours
 - up to 50 new accounts a day, and 100 saved words per account
 
-The app shows how many searches are left, and explains the limits when one is reached. Saved words and games keep working after the searches are used up. The demo has English and Spanish; Korean is in beta on the private deployment only.
+The app shows how many searches are left, and explains the limits when one is reached. Saved words and games keep working after the searches are used up. The demo has English, Spanish and Korean (beta); Korean searches count against the same limits.
 
 - App: [language-power.netlify.app](https://language-power.netlify.app/). Sign up with any email address; it's never contacted.
 - API documentation: [language-power.netlify.app/api/docs](https://language-power.netlify.app/api/docs). "Try it out" works with the session of the app open in the same browser.
@@ -247,7 +247,7 @@ Generated audio is made by Google Cloud Text-to-Speech on the private deployment
 
 - The personal deployment is private and signup is closed. The demo has open signup but strict limits (see [Demo](#demo)).
 - Real dictionary lookups need your own Merriam-Webster API keys; mock mode only knows four made-up words per language.
-- Korean is in beta, on the private deployment only. A conjugated form the dictionary doesn't list (먹었어요 for 먹다) isn't found yet, and Korean entries have no audio or pictures of their own.
+- Korean is in beta. A conjugated form the dictionary doesn't list (먹었어요 for 먹다) isn't found yet, and Korean entries have no audio or pictures of their own.
 - Audio generation is in beta, still experimental, and on the private deployment only. It runs by hand on the edit form, with Google Cloud Text-to-Speech as its one engine; when a word's generated audio is replaced, the old file stays in the bucket.
 - Rate limits are counted in memory, which is exact only because each deployment runs a single instance.
 - The data model may still change.

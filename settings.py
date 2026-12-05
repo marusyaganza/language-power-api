@@ -19,7 +19,8 @@ class Settings(BaseSettings):
     # The languages this deployment offers, as JSON in the environment:
     # ENABLED_LANGUAGES='["en", "es"]'. Requests in any other language are
     # rejected, and /auth/config tells the frontend which to show. Every
-    # language by default; the demo leaves out Korean while it's in beta.
+    # language by default; the demo lists its languages, so a new one
+    # reaches it only when added there.
     enabled_languages: list[Language] = Field(default_factory=lambda: list(Language), min_length=1)
 
     database_url: str = "postgresql+psycopg://app_user:dev_password@localhost:5432/language_app"

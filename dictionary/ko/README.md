@@ -2,7 +2,7 @@
 
 Korean words come from the [Korean Learners' Dictionary (한국어기초사전)](https://krdict.korean.go.kr) of the National Institute of Korean Language: about 55,000 entries written for learners, each with English translations and definitions, and a level (초급 beginner, 중급 intermediate, 고급 advanced).
 
-Unlike English and Spanish, Korean doesn't call an API. The dictionary has an Open API, but neither it nor the site is reachable through the VPN I use, and I don't go online without it while travelling. So its full download is imported into PostgreSQL and searched there, and searches don't depend on the site at all. Korean is in **beta**, on the private deployment only.
+Unlike English and Spanish, Korean doesn't call an API. The dictionary has an Open API, but neither it nor the site is reachable through the VPN I use, and I don't go online without it while travelling. So its full download is imported into PostgreSQL and searched there, and searches don't depend on the site at all. Korean is in **beta**, on both deployments.
 
 ## Files
 
@@ -56,7 +56,7 @@ The mirror is updated a few times a year; its commits are named after the releas
 1. Download the new files at the new commit (as above), and keep a copy outside the repository.
 2. Import them locally and look at the summary: entries per level and skipped counts should be close to the last release's (54,870 entries; 1,685 skipped without English).
 3. Search a few known words (가게, 나무, 가다) and an idiom (진땀 빼다).
-4. Import into the private deployment's database: run the same command with that database's `DATABASE_URL`.
+4. Import into each deployment's database (private, then demo): run the same command with that database's `DATABASE_URL`, from Secret Manager in the deployment's Google Cloud project.
 5. Update the release and commit at the top of this file.
 
 Entries that a release removes are deleted. Words users already saved are copies and don't change.
