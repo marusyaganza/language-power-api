@@ -222,3 +222,5 @@ notes
 
 # Generated media in local development (core.media_storage.LocalFolderStorage)
 local-media/
+
+CLAUDE.local.md
