@@ -7,7 +7,7 @@ from dictionary.entry import DictionaryEntry
 from dictionary.providers import PROVIDERS
 from tests.api.conftest import save_word, signup
 from words import service as words_service
-from words.schemas import MAX_QUERY_LENGTH, WordCreate
+from words.schemas import MAX_NOTES_LENGTH, MAX_QUERY_LENGTH, WordCreate
 
 pytestmark = pytest.mark.anyio
 
@@ -120,6 +120,29 @@ async def test_sending_the_same_image_again_keeps_its_description(client):
     edited = (await client.patch(f"/words/{word['id']}", json={"img_url": "https://i/old.png"})).json()
 
     assert edited["img_desc"] == "the old image"
+
+
+GALORE_NOTE = "It comes after the noun:\nbargains galore, prizes galore."
+
+
+async def test_notes_and_etymology_are_saved_edited_and_cleared(client):
+    word = await save_word(client, "casa", notes=GALORE_NOTE, etymology="")
+    assert (word["notes"], word["etymology"]) == (GALORE_NOTE, None)  # line breaks kept; empty is null
+
+    edited = (await client.patch(f"/words/{word['id']}", json={"etymology": "from Latin casa, hut"})).json()
+    assert (edited["notes"], edited["etymology"]) == (GALORE_NOTE, "from Latin casa, hut")
+
+    cleared = (await client.patch(f"/words/{word['id']}", json={"notes": "  ", "etymology": None})).json()
+    assert (cleared["notes"], cleared["etymology"]) == (None, None)
+
+    page = (await client.get("/words/vocabulary", params={"language": "es"})).json()
+    assert page["items"][0]["notes"] is None
+
+
+async def test_too_long_notes_are_rejected(client):
+    word = await save_word(client, "casa")
+    response = await client.patch(f"/words/{word['id']}", json={"notes": "x" * (MAX_NOTES_LENGTH + 1)})
+    assert response.status_code == 422
 
 
 async def test_edit_cannot_remove_every_definition(client):

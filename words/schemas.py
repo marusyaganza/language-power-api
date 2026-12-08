@@ -25,6 +25,7 @@ MAX_EXAMPLES = 50
 MAX_EXAMPLE_LENGTH = 500  # the text and the translation each
 MAX_TRANSCRIPTION_LENGTH = 100
 MAX_IMG_DESC_LENGTH = 1000
+MAX_NOTES_LENGTH = 2000  # the notes and the etymology each
 MAX_URL_LENGTH = 2048
 MAX_AUDIO_TOKEN_LENGTH = 64  # core.pending_media's tokens are 43 characters
 MAX_IMAGE_ID_LENGTH = 64  # Pixabay's ids are numbers of up to 8 digits
@@ -82,6 +83,8 @@ class WordCreate(BaseModel):
     gender: OptionalGender = None
     offensive: bool = False
     examples: list[ExampleIn] = Field(default=[], max_length=MAX_EXAMPLES)
+    notes: OptionalStr = Field(default=None, max_length=MAX_NOTES_LENGTH)
+    etymology: OptionalStr = Field(default=None, max_length=MAX_NOTES_LENGTH)
 
     @field_validator("defs")
     @classmethod
@@ -108,6 +111,9 @@ class WordOut(BaseModel):
     saved: bool = False
     gender: Gender | None = None
     offensive: bool = False
+    # Not in dictionary search results yet, only on saved words.
+    notes: str | None = None
+    etymology: str | None = None
 
     model_config = {"from_attributes": True}
 
@@ -147,6 +153,8 @@ class WordUpdate(BaseModel):
     audio_url: OptionalUrl = Field(default=None, max_length=MAX_URL_LENGTH)
     img_url: OptionalUrl = Field(default=None, max_length=MAX_URL_LENGTH)
     img_desc: OptionalStr = Field(default=None, max_length=MAX_IMG_DESC_LENGTH)
+    notes: OptionalStr = Field(default=None, max_length=MAX_NOTES_LENGTH)
+    etymology: OptionalStr = Field(default=None, max_length=MAX_NOTES_LENGTH)
     # The `token` from POST /audio/generate: saves that audio as the word's own
     # (`audio_url` is then set by the server, so it can't be sent too).
     audio_token: str | None = Field(default=None, max_length=MAX_AUDIO_TOKEN_LENGTH, pattern=r"^[A-Za-z0-9_-]+$")

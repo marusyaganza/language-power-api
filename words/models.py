@@ -41,6 +41,8 @@ class Word(Base):
     img_meaning: Mapped[str | None]
     gender: Mapped[str | None]  # "masculine" | "feminine" | "both" | None
     offensive: Mapped[bool] = mapped_column(default=False, server_default=false())  # dictionary label
+    notes: Mapped[str | None]  # the user's own text about the word
+    etymology: Mapped[str | None]  # where the word comes from
 
     created_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
