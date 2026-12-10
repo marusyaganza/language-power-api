@@ -14,6 +14,7 @@ ENTRY_COLUMNS = (
     KrdictEntry.pos,
     KrdictEntry.level,
     KrdictEntry.pronunciation,
+    KrdictEntry.origin,
     KrdictEntry.forms,
     KrdictEntry.senses,
 )

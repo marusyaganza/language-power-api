@@ -8,7 +8,7 @@ from dictionary.entry import DictionaryExample
 from dictionary.ko.ko import KoreanDictionaryProvider
 
 
-def row(word, *, key="1", unit="단어", pos="명사", pronunciation=None, forms=(), senses=None):
+def row(word, *, key="1", unit="단어", pos="명사", pronunciation=None, origin=None, forms=(), senses=None):
     return {
         "key": key,
         "word": word,
@@ -17,6 +17,7 @@ def row(word, *, key="1", unit="단어", pos="명사", pronunciation=None, forms
         "pos": pos,
         "level": None,
         "pronunciation": pronunciation,
+        "origin": origin,
         "forms": list(forms),
         "senses": senses or [{"en": "made up", "en_def": None, "examples": []}],
     }
@@ -48,6 +49,12 @@ def test_a_word_becomes_an_entry():
         DictionaryExample("가게 셋."),
     ]
     assert (entry.audio_url, entry.img_url, entry.gender, entry.offensive) == (None, None, None, False)
+
+
+def test_the_origin_is_the_etymology():
+    with_origin, without = parse(row("예시하다", origin="例示하다"), row("가게", key="2")).words
+
+    assert (with_origin.etymology, without.etymology) == ("例示하다", None)
 
 
 def test_entries_keep_the_order_they_come_in_and_repeated_meanings_are_dropped():

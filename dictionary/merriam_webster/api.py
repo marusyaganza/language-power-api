@@ -112,8 +112,9 @@ def strip_mw_markup(raw: str) -> str:
 
 # Cross-reference notes inside a definition ("compare waterfowl"), dropped.
 _NOTE_RE = re.compile(r"\{(dx|dx_def|dx_ety|ma)\}.*?\{/\1\}")
-# Tokens that carry a word ({sx|fellow||}, {d_link|craniate|craniate}), kept as the word.
-_LINK_RE = re.compile(r"\{(?:sx|a_link|d_link|i_link|et_link|mat|dxt)\|([^|}]*)[^}]*\}")
+# Tokens that carry a word ({sx|fellow||}, {d_link|craniate|craniate}), kept as
+# the word, without MW's number for the entry it links to ({et_link|hut:1|hut:1}).
+_LINK_RE = re.compile(r"\{(?:sx|a_link|d_link|i_link|et_link|mat|dxt)\|([^|}]*?)(?::b?\d+)?(?:\|[^}]*)?\}")
 MAX_DEFINITIONS_FROM_SENSES = 3
 
 

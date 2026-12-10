@@ -8,6 +8,7 @@
       "pos": "동사",
       "level": "초급",
       "pronunciation": "가다",
+      "origin": null,
       "forms": ["가", "가서", "갑니다"],
       "senses": [
         {
@@ -30,6 +31,7 @@
       "pos": "보조 동사",
       "level": "중급",
       "pronunciation": "가다",
+      "origin": null,
       "forms": ["가", "가서"],
       "senses": [
         {

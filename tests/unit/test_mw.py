@@ -287,6 +287,8 @@ def test_the_audio_url_follows_mws_folders(monkeypatch, audio, subdir):
             [["text", "Old Tongue {it}casa{/it} hut; akin to {et_link|caseta|caseta:1} {ma}{mat|hut|}{/ma}"]],
             "Old Tongue casa hut; akin to caseta",
         ),
+        # Regression: the number of the linked entry was shown ("derivative of hut:1").
+        ([["text", "derivative of {et_link|hut:1|hut:1}"]], "derivative of hut"),
         ([["text", "{it}casa{/it} {dx_ety}see {dxt|house:1||}{/dx_ety}"]], "casa"),
         ([["text", "from {ldquo}my hut{rdquo} {gloss}a joke{/gloss}"]], "from “my hut” [a joke]"),
         ([["text", "from a hut"], ["et_snote", [["t", "A long discussion."]]]], "from a hut"),
