@@ -1,5 +1,6 @@
 import logging
 import re
+import textwrap
 import unicodedata
 from collections.abc import Callable
 from urllib.parse import quote
@@ -7,7 +8,7 @@ from urllib.parse import quote
 import httpx
 
 from dictionary.base import DictionaryError
-from dictionary.entry import DictionaryEntry, DictionaryExample
+from dictionary.entry import MAX_ETYMOLOGY_LENGTH, DictionaryEntry, DictionaryExample
 
 logger = logging.getLogger(__name__)
 
@@ -196,6 +197,31 @@ def extract_image_desc(word) -> str | None:
     if not art.get("artid"):
         return None
     return _definition_text(art.get("capt") or "") or None
+
+
+# Tokens in an etymology that stand for a character, which stripping would lose.
+_CHARACTER_TOKENS = {"{ldquo}": "\u201c", "{rdquo}": "\u201d", "{gloss}": "[", "{/gloss}": "]", "{p_br}": " "}
+
+
+def extract_etymology(word) -> str | None:
+    """Where the headword comes from, as plain text, or None if MW doesn't say.
+
+    Only the `text` parts of the entry's `et` (MW API docs, 2.26): its
+    supplemental notes (`et_snote`) and pointers to other entries ("more at
+    fly") are dropped. A part of an unexpected shape is ignored: it isn't
+    worth losing the whole entry, which is what raising here would do.
+    """
+    et = word.get("et")
+    if not isinstance(et, list):
+        return None
+    raw = " ".join(
+        part[1]
+        for part in et
+        if isinstance(part, list) and len(part) == 2 and part[0] == "text" and isinstance(part[1], str)
+    )
+    for token, character in _CHARACTER_TOKENS.items():
+        raw = raw.replace(token, character)
+    return textwrap.shorten(_definition_text(raw), MAX_ETYMOLOGY_LENGTH, placeholder="…") or None
 
 
 def _format_example(example):

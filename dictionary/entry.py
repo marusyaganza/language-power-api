@@ -4,6 +4,10 @@ from dataclasses import dataclass, field
 
 from core.language import Language
 
+# A saved word's etymology can't be longer (words/schemas.py), and a search
+# result is saved as it is: a provider cuts a longer one.
+MAX_ETYMOLOGY_LENGTH = 2000
+
 
 @dataclass(frozen=True)
 class DictionaryExample:
@@ -23,6 +27,8 @@ class DictionaryEntry:
     * `fl`: the part of speech, shown as is.
     * `stems`: forms of the word, used to hide it in hints; may be empty.
     * `gender`: only for languages with grammatical gender.
+    * `etymology`: where the word comes from, as plain text of at most
+      `MAX_ETYMOLOGY_LENGTH` characters; None if the dictionary doesn't say.
     * `offensive`: the dictionary labels the word offensive. Such words are
       shown with the label, never hidden.
     """
@@ -40,6 +46,7 @@ class DictionaryEntry:
     examples: list[DictionaryExample] = field(default_factory=list)
     gender: str | None = None  # "masculine" | "feminine" | "both" | None
     offensive: bool = False
+    etymology: str | None = None
 
 
 def unique_definitions(defs: list[str]) -> list[str]:

@@ -12,7 +12,7 @@ Korean ids start at 900001 so they can't be mistaken for real ones.
 
 | Language | Words | Why |
 |---|---|---|
-| `en/` | `cat`, `wheel`, `brave`, `journey`, `although` | different parts of speech; `journey` has two entries (noun, verb); `cat` has audio and a picture |
+| `en/` | `cat`, `wheel`, `brave`, `journey`, `although` | different parts of speech; `journey` has two entries (noun, verb); `cat` has audio, a picture and an etymology |
 | `es/` | `gato`, `ballena`, `idioma`, `ecologista`, `vivir` | the three noun genders (feminine, masculine, both) and a verb; `gato` has audio and a picture |
 | `ko/` | `가게`, `가다`, `조용하다`, `아마`, `눈이 높다` | noun, verb, adjective, adverb and an idiom (with an optional part); `가다` has two homonyms (verb, auxiliary verb) |
 

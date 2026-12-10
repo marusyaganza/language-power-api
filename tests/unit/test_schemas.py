@@ -35,7 +35,7 @@ SIZE_LIMITS = {
     "transcription": (schemas.MAX_TRANSCRIPTION_LENGTH, lambda n: {"transcription": "x" * n}),
     "img_desc": (schemas.MAX_IMG_DESC_LENGTH, lambda n: {"img_desc": "x" * n}),
     "notes": (schemas.MAX_NOTES_LENGTH, lambda n: {"notes": "x" * n}),
-    "etymology": (schemas.MAX_NOTES_LENGTH, lambda n: {"etymology": "x" * n}),
+    "etymology": (schemas.MAX_ETYMOLOGY_LENGTH, lambda n: {"etymology": "x" * n}),
     "audio_url": (schemas.MAX_URL_LENGTH, lambda n: {"audio_url": url(n)}),
     "img_url": (schemas.MAX_URL_LENGTH, lambda n: {"img_url": url(n)}),
     "stem length": (schemas.MAX_STEM_LENGTH, lambda n: {"stems": ["x" * n]}),

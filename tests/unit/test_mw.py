@@ -5,6 +5,7 @@ import httpx
 import pytest
 
 from dictionary.base import DictionaryError
+from dictionary.entry import MAX_ETYMOLOGY_LENGTH
 from dictionary.merriam_webster.api import ART_URL, AUDIO_URL, extract_gender, fetch_entries
 
 API_URL = "https://mw-api.invalid/api/v3/references/collegiate/json"
@@ -276,3 +277,34 @@ def test_the_audio_url_follows_mws_folders(monkeypatch, audio, subdir):
     raw["hwi"]["prs"][0]["sound"]["audio"] = audio
     [word] = search(EnglishDictionaryProvider, monkeypatch, [raw]).words
     assert word.audio_url == f"{AUDIO_URL}/en/us/mp3/{subdir}/{audio}.mp3"
+
+
+@pytest.mark.parametrize(
+    ("et", "etymology"),
+    [
+        # The word itself is kept, the pointer to another entry isn't.
+        (
+            [["text", "Old Tongue {it}casa{/it} hut; akin to {et_link|caseta|caseta:1} {ma}{mat|hut|}{/ma}"]],
+            "Old Tongue casa hut; akin to caseta",
+        ),
+        ([["text", "{it}casa{/it} {dx_ety}see {dxt|house:1||}{/dx_ety}"]], "casa"),
+        ([["text", "from {ldquo}my hut{rdquo} {gloss}a joke{/gloss}"]], "from “my hut” [a joke]"),
+        ([["text", "from a hut"], ["et_snote", [["t", "A long discussion."]]]], "from a hut"),
+        ([["text", "{dx_ety}see {dxt|house:1||}{/dx_ety}"]], None),  # only a pointer
+        ([], None),
+        (None, None),
+        # Not the documented shape: no etymology, but still a word.
+        ("from a hut", None),
+        ([["text"], "text", ["text", None]], None),
+    ],
+)
+def test_the_etymology_is_plain_text(monkeypatch, et, etymology):
+    [word] = search(EnglishDictionaryProvider, monkeypatch, [entry("casa", et=et)]).words
+    assert word.etymology == etymology
+
+
+def test_a_long_etymology_is_cut_so_the_word_can_be_saved(monkeypatch):
+    raw = entry("casa", et=[["text", "hut " * MAX_ETYMOLOGY_LENGTH]])
+    [word] = search(EnglishDictionaryProvider, monkeypatch, [raw]).words
+    assert len(word.etymology) <= MAX_ETYMOLOGY_LENGTH
+    assert word.etymology.endswith("hut…")
