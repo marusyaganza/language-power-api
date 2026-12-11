@@ -7,7 +7,13 @@ from pydantic import BaseModel, Field, field_validator, model_validator
 from core.enabled_language import EnabledLanguage
 from games.scoring import AnswerGrade
 from games.spaced_repetition import DEFAULT_CONFIG
-from words.schemas import ExampleItem
+from words.schemas import MAX_DEFINITION_LENGTH, ExampleItem
+
+# An answer is a word, a gender or, in "pick the meaning", a whole definition.
+# Twice a definition's limit, for words saved before the limits existed. Without
+# a limit, grading a typed answer of a few megabytes blocks the event loop for
+# seconds (difflib compares it letter by letter).
+MAX_ANSWER_LENGTH = 2 * MAX_DEFINITION_LENGTH
 
 
 class GameMode(str, Enum):
@@ -62,7 +68,7 @@ class GameSessionOut(BaseModel):
 
 class AnswerRequest(BaseModel):
     word_id: int
-    answer: str
+    answer: str = Field(max_length=MAX_ANSWER_LENGTH)
 
 
 class AnswerResponse(BaseModel):

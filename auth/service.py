@@ -177,7 +177,8 @@ async def signup(db: AsyncSession, user_in: UserCreate, *, client_ip: str | None
     (the IP's, if `client_ip` is known, then everyone's), including one for
     a taken email. Accounts older than
     `settings.account_ttl_hours` are deleted first, so a new account never
-    meets an expired one with the same email.
+    meets an expired one with the same email. The deletion is committed
+    with the new account, in one commit; a signup that fails deletes nothing.
 
     Raises:
         SignupClosedError: signups are turned off.

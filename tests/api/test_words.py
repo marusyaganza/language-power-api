@@ -294,3 +294,13 @@ async def test_search_when_the_dictionary_fails_is_a_503(client, monkeypatch):
     response = await client.post("/words/search", json={"query": "wheel", "language": "en"})
     assert response.status_code == 503
     assert response.json() == {"detail": "Dictionary is unavailable, try again later"}
+
+
+# Regression: an id outside PostgreSQL's integer range was a 500 ("integer out of range").
+@pytest.mark.parametrize("word_id", [2**31, -(2**31) - 1, 0])
+@pytest.mark.parametrize("method", ["patch", "delete"])
+async def test_an_impossible_word_id_is_422(client, method, word_id):
+    await save_word(client, "casa")
+    kwargs = {"json": {"defs": ["x"]}} if method == "patch" else {}
+    response = await getattr(client, method)(f"/words/{word_id}", **kwargs)
+    assert response.status_code == 422

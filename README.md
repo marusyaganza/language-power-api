@@ -38,6 +38,7 @@ The app shows how many searches are left, and explains the limits when one is re
 - Search English and Spanish words in Merriam-Webster dictionaries, with spelling suggestions when nothing matches
 - Korean (beta): search the Korean Learners' Dictionary, imported into PostgreSQL, with English meanings for words, phrases, idioms, proverbs and grammar patterns, found by their other forms too, and suggestions that tolerate a one-letter typo in Hangul
 - Save words to a personal vocabulary with their definitions, examples, pronunciation audio, illustrations and, for Spanish nouns, grammatical gender
+- Keep your own notes on each word, next to its etymology: Merriam-Webster's for English words, and for Korean ones the Chinese characters or foreign word they come from
 - Edit saved words, and browse the vocabulary with search, sorting and pagination
 - Practise saved words in six games: pick the meaning, pick the word, type the word, listen and type, name the picture, and noun gender (Spanish only)
 - Spaced-repetition scheduling per word and per game, with three presets or custom settings
@@ -50,11 +51,13 @@ The spaced repetition is a simplified scheduler inspired by Anki's learning step
 
 ![Architecture diagram: a React client calls the FastAPI app over HTTPS with a session cookie; the app stores auth and game sessions in Redis, users, words and learning progress in PostgreSQL, and looks words up in the Merriam-Webster Dictionary API, which tests and local development replace with made-up entries in the same format.](docs/architecture.png)
 
-Each feature module (`auth`, `words`, `games`) is split the same way:
+`words` and `games` are split into three layers, and the other modules use the ones they need:
 
 - **Routers** handle HTTP only: they read the request, pass the logged-in user to a service, and map the service's errors to status codes.
 - **Services** hold the rules, raise domain errors that know nothing about HTTP, and own the transaction: each write ends in a single commit.
-- **Repositories** (`repository.py`) build the queries and never commit. Services only call `db.get` for a lookup by primary key. The exception is `users`, whose service is just two one-line lookups. `audio` and `images` have a router and a service but no repository: they store nothing in PostgreSQL of their own.
+- **Repositories** (`repository.py`) build the queries and never commit. Services only call `db.get` for a lookup by primary key.
+
+`auth` has a router and a service: its sessions live in Redis, and it creates and finds accounts through `users`, a service without a router whose few queries are simple enough to stay in it. `audio` and `images` have a router and a service but no repository: they store nothing in PostgreSQL of their own.
 
 Some rules hold everywhere:
 
@@ -77,7 +80,8 @@ Some rules hold everywhere:
 - The Pixabay API and Pillow, for image search (beta)
 - bcrypt for password hashing
 - pytest and pytest-cov, ruff
-- Docker, GitHub Actions and Google Cloud Run
+- Docker, GitHub Actions and Google Cloud Run, with Neon for PostgreSQL and Upstash for Redis
+- Sentry for error reporting on the demo
 
 ## Project structure
 
@@ -210,7 +214,8 @@ Every new pull request also gets an AI review: Claude (through [Claude Code GitH
   | `/words` | Dictionary search and the user's saved vocabulary |
   | `/games` | Listing games, and starting, answering and finishing game sessions |
   | `/users/me/game-settings` | Spaced-repetition settings and presets |
-| `/audio` | Generating a word's audio and listing voices (beta; answers 404 unless `AUDIO_ENGINES` is set) |
+  | `/audio` | Generating a word's audio and listing voices (beta; answers 404 unless `AUDIO_ENGINES` is set) |
+  | `/images` | Searching for a word's image and suggesting what to search (beta; answers 404 unless `IMAGE_SEARCH_PROVIDERS` is set) |
 
 - **Errors:** services raise domain errors, and each router maps them to a status code, for example 404 for a word that does not exist, 409 for a word already saved, and 503 when the dictionary is unavailable. Request validation errors are 422.
 
@@ -246,7 +251,7 @@ Generated audio is made by Google Cloud Text-to-Speech on the private deployment
 ## Limitations
 
 - The personal deployment is private and signup is closed. The demo has open signup but strict limits (see [Demo](#demo)).
-- Real dictionary lookups need your own Merriam-Webster API keys; mock mode only knows four made-up words per language.
+- Real dictionary lookups need your own Merriam-Webster API keys; mock mode only knows five made-up words per language.
 - Korean is in beta. A conjugated form the dictionary doesn't list (먹었어요 for 먹다) isn't found yet, and Korean entries have no audio or pictures of their own.
 - Audio generation is in beta, still experimental, and on the private deployment only. It runs by hand on the edit form, with Google Cloud Text-to-Speech as its one engine; when a word's generated audio is replaced, the old file stays in the bucket.
 - Rate limits are counted in memory, which is exact only because each deployment runs a single instance.
