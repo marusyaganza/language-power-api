@@ -403,7 +403,7 @@ async def _load_schedules(db: AsyncSession, user_id: int, language: str, game_ty
     """The schedule of every saved word in `language` that this game type can use."""
     requirements = GAME_TYPE_REQUIREMENTS.get(game_type, {})
     word_ids = await get_word_ids(db, user_id, language, **requirements)
-    dates = await repository.get_review_dates(db, game_type, word_ids)
+    dates = await repository.get_review_dates(db, user_id, game_type, word_ids)
     return [_WordSchedule(word_id, *dates.get(word_id, (None, None))) for word_id in word_ids]
 
 
@@ -613,7 +613,7 @@ async def persist_review_result(
     Nothing is committed on failure; the request's session rolls it back.
     """
     try:
-        progress = await repository.get_word_progress(db, word_id, game_type)
+        progress = await repository.get_word_progress(db, user_id, word_id, game_type)
         now = datetime.now(UTC)
         if progress is None:
             progress = WordProgress(word_id=word_id, game_type=game_type)

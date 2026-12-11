@@ -38,6 +38,7 @@ The app shows how many searches are left, and explains the limits when one is re
 - Search English and Spanish words in Merriam-Webster dictionaries, with spelling suggestions when nothing matches
 - Korean (beta): search the Korean Learners' Dictionary, imported into PostgreSQL, with English meanings for words, phrases, idioms, proverbs and grammar patterns, found by their other forms too, and suggestions that tolerate a one-letter typo in Hangul
 - Save words to a personal vocabulary with their definitions, examples, pronunciation audio, illustrations and, for Spanish nouns, grammatical gender
+- Keep your own notes on each word, next to its etymology: Merriam-Webster's for English words, and for Korean ones the Chinese characters or foreign word they come from
 - Edit saved words, and browse the vocabulary with search, sorting and pagination
 - Practise saved words in six games: pick the meaning, pick the word, type the word, listen and type, name the picture, and noun gender (Spanish only)
 - Spaced-repetition scheduling per word and per game, with three presets or custom settings

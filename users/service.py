@@ -103,11 +103,10 @@ async def count_users_created_since(db: AsyncSession, since: datetime) -> int:
 
 
 async def delete_users_created_before(db: AsyncSession, cutoff: datetime) -> int:
-    """Delete every account created before `cutoff`, with all its data, and commit.
+    """Delete every account created before `cutoff`, with all its data. Doesn't commit.
 
     The database deletes what the accounts own (ON DELETE CASCADE), so no
     rows are loaded. Returns how many accounts were deleted.
     """
     result = await db.execute(delete(User).where(User.created_at < cutoff))
-    await db.commit()
     return result.rowcount
