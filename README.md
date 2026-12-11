@@ -80,7 +80,8 @@ Some rules hold everywhere:
 - The Pixabay API and Pillow, for image search (beta)
 - bcrypt for password hashing
 - pytest and pytest-cov, ruff
-- Docker, GitHub Actions and Google Cloud Run
+- Docker, GitHub Actions and Google Cloud Run, with Neon for PostgreSQL and Upstash for Redis
+- Sentry for error reporting on the demo
 
 ## Project structure
 
@@ -213,7 +214,8 @@ Every new pull request also gets an AI review: Claude (through [Claude Code GitH
   | `/words` | Dictionary search and the user's saved vocabulary |
   | `/games` | Listing games, and starting, answering and finishing game sessions |
   | `/users/me/game-settings` | Spaced-repetition settings and presets |
-| `/audio` | Generating a word's audio and listing voices (beta; answers 404 unless `AUDIO_ENGINES` is set) |
+  | `/audio` | Generating a word's audio and listing voices (beta; answers 404 unless `AUDIO_ENGINES` is set) |
+  | `/images` | Searching for a word's image and suggesting what to search (beta; answers 404 unless `IMAGE_SEARCH_PROVIDERS` is set) |
 
 - **Errors:** services raise domain errors, and each router maps them to a status code, for example 404 for a word that does not exist, 409 for a word already saved, and 503 when the dictionary is unavailable. Request validation errors are 422.
 
@@ -249,7 +251,7 @@ Generated audio is made by Google Cloud Text-to-Speech on the private deployment
 ## Limitations
 
 - The personal deployment is private and signup is closed. The demo has open signup but strict limits (see [Demo](#demo)).
-- Real dictionary lookups need your own Merriam-Webster API keys; mock mode only knows four made-up words per language.
+- Real dictionary lookups need your own Merriam-Webster API keys; mock mode only knows five made-up words per language.
 - Korean is in beta. A conjugated form the dictionary doesn't list (먹었어요 for 먹다) isn't found yet, and Korean entries have no audio or pictures of their own.
 - Audio generation is in beta, still experimental, and on the private deployment only. It runs by hand on the edit form, with Google Cloud Text-to-Speech as its one engine; when a word's generated audio is replaced, the old file stays in the bucket.
 - Rate limits are counted in memory, which is exact only because each deployment runs a single instance.
