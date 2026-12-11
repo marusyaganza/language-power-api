@@ -51,11 +51,13 @@ The spaced repetition is a simplified scheduler inspired by Anki's learning step
 
 ![Architecture diagram: a React client calls the FastAPI app over HTTPS with a session cookie; the app stores auth and game sessions in Redis, users, words and learning progress in PostgreSQL, and looks words up in the Merriam-Webster Dictionary API, which tests and local development replace with made-up entries in the same format.](docs/architecture.png)
 
-Each feature module (`auth`, `words`, `games`) is split the same way:
+`words` and `games` are split into three layers, and the other modules use the ones they need:
 
 - **Routers** handle HTTP only: they read the request, pass the logged-in user to a service, and map the service's errors to status codes.
 - **Services** hold the rules, raise domain errors that know nothing about HTTP, and own the transaction: each write ends in a single commit.
-- **Repositories** (`repository.py`) build the queries and never commit. Services only call `db.get` for a lookup by primary key. The exception is `users`, whose service is just two one-line lookups. `audio` and `images` have a router and a service but no repository: they store nothing in PostgreSQL of their own.
+- **Repositories** (`repository.py`) build the queries and never commit. Services only call `db.get` for a lookup by primary key.
+
+`auth` has a router and a service: its sessions live in Redis, and it creates and finds accounts through `users`, a service without a router whose few queries are simple enough to stay in it. `audio` and `images` have a router and a service but no repository: they store nothing in PostgreSQL of their own.
 
 Some rules hold everywhere:
 
