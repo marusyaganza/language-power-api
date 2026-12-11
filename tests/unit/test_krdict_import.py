@@ -32,12 +32,14 @@ def example(kind, *texts):
     return f"<SenseExample>{feat('type', kind)}{''.join(feat('example', t) for t in texts)}</SenseExample>"
 
 
-def entry(entry_id, word, *children, unit="단어", pos="명사", level="초급", homonym="0"):
+def entry(entry_id, word, *children, unit="단어", pos="명사", level="초급", homonym="0", origin=None):
     feats = [feat("lexicalUnit", unit)]
     if homonym is not None:
         feats.insert(0, feat("homonym_number", homonym))
     if pos is not None:
         feats.append(feat("partOfSpeech", pos))
+    if origin is not None:
+        feats.append(feat("origin", origin))
     lemma = f"<Lemma>{feat('writtenForm', word)}</Lemma>"
     level_feat = feat("vocabularyLevel", level) if level is not None else ""
     return (
@@ -74,6 +76,7 @@ def test_a_word_becomes_a_row(tmp_path):
         "pos": "명사",
         "level": "초급",
         "pronunciation": "가ː게",
+        "origin": None,
         "forms": [],
         "senses": [
             {"en": "shop", "en_def": "A made-up place to buy things.", "examples": []},
@@ -203,6 +206,24 @@ def test_no_level_or_homonym_number_and_an_empty_pronunciation_become_defaults(t
     )
 
     assert (row["level"], row["homonym_number"], row["pronunciation"]) == (None, 0, None)
+
+
+@pytest.mark.parametrize(
+    ("raw", "origin"),
+    [
+        ("例示하다", "例示하다"),
+        ("▼←sample\xa0word ", "sample word"),
+        ("例▽示▽", "例示"),
+        ("例示/例視하다", "例示/例視하다"),
+        ("&lt;hanja&gt;1_1&lt;/hanja&gt;", None),
+        ("보:기", None),
+    ],
+    ids=["hanja", "foreign word", "changed readings", "two spellings", "broken reference", "only hangul"],
+)
+def test_the_origin_is_kept_without_the_dictionarys_notation(tmp_path, raw, origin):
+    [row], _ = read(tmp_path, entry(911, "보기", sense(english("example")), origin=raw))
+
+    assert row["origin"] == origin
 
 
 def test_control_characters_are_removed_before_parsing(tmp_path):

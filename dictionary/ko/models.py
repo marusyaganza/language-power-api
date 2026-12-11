@@ -48,6 +48,7 @@ class KrdictEntry(Base):
     pos: Mapped[str]  # part of speech, in Korean (명사, 동사, ...); 품사 없음 (none) for most non-words
     level: Mapped[str | None]  # 초급 / 중급 / 고급 (beginner / intermediate / advanced)
     pronunciation: Mapped[str | None]  # in Hangul, e.g. 가ː게
+    origin: Mapped[str | None]  # Chinese characters or foreign word it comes from, e.g. 可能하다, guard
     # Other ways of writing the headword, to search by: conjugated and
     # contracted forms, and spellings of idioms and proverbs without their
     # optional or alternative parts.

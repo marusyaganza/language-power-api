@@ -78,6 +78,7 @@ class KoreanDictionaryProvider(DictionaryProvider):
             defs=unique_definitions([(s.get("en_def") or s["en"]) if grammar else s["en"] for s in senses]),
             transcription=senses[0]["en"] if grammar else row["pronunciation"],
             examples=[DictionaryExample(text=text) for s in senses for text in s["examples"]],
+            etymology=row["origin"],
         )
 
 

@@ -20,6 +20,7 @@ import itertools
 import re
 import sys
 import time
+import unicodedata
 import xml.etree.ElementTree as ET
 from collections import Counter
 from collections.abc import Iterator
@@ -57,6 +58,10 @@ _EXAMPLE_KINDS = ("문장", "구")
 _TOKEN = re.compile(r"\S*\[[^\]]*\]\S*|\S+")
 _BRACKET = re.compile(r"(?P<base>[^\[]*)\[(?P<alternatives>[^\]]*)\](?P<rest>.*)")
 _OPTIONAL = re.compile(r"\(([^)]*)\)")
+# The dictionary's own notation in an origin: a changed reading (▽), an altered
+# form (←), a word coined in Korean (▼). Its legend isn't shown, so they go.
+_ORIGIN_MARKS = re.compile("[▽▼←]")
+_HANGUL_OR_SPACE = re.compile(r"[가-힣\s:]*")
 
 
 class KrdictFormatError(ValueError):
@@ -126,6 +131,7 @@ def _entry_row(entry: ET.Element, stats: ImportStats) -> dict | None:
         "pos": feats.get("partOfSpeech") or NO_PART_OF_SPEECH,
         "level": level if level in LEVELS else None,  # 없음 (none) or missing
         "pronunciation": _pronunciation(entry),
+        "origin": _origin(feats.get("origin")),
         "forms": _forms(entry, word),
         "senses": _limit_examples(senses),
     }
@@ -178,6 +184,19 @@ def _pronunciation(entry: ET.Element) -> str | None:
         if feats.get("type") == "발음" and feats.get("pronunciation"):
             return feats["pronunciation"]
     return None
+
+
+def _origin(raw: str | None) -> str | None:
+    """The Chinese characters or foreign word the entry comes from (`可能하다`, `guard`), without notation.
+
+    None when there's none, and for the few unusable values of the download:
+    unresolved references (`<hanja>13233_1</hanja>`) and plain Hangul, which
+    only repeats the word.
+    """
+    if raw is None or "<" in raw:
+        return None
+    text = " ".join(unicodedata.normalize("NFC", _ORIGIN_MARKS.sub("", raw)).split())
+    return None if _HANGUL_OR_SPACE.fullmatch(text) else text
 
 
 def _forms(entry: ET.Element, word: str) -> list[str]:
@@ -298,7 +317,7 @@ async def _upsert(db: AsyncSession, rows: list[dict]) -> None:
     """
     stmt = insert(KrdictEntry).values(rows)
     table = KrdictEntry.__table__
-    columns = ("id", "word", "unit", "homonym_number", "pos", "level", "pronunciation", "forms", "senses")
+    columns = ("id", "word", "unit", "homonym_number", "pos", "level", "pronunciation", "origin", "forms", "senses")
     await db.execute(
         stmt.on_conflict_do_update(
             index_elements=[KrdictEntry.key],

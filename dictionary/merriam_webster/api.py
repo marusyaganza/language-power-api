@@ -1,5 +1,6 @@
 import logging
 import re
+import textwrap
 import unicodedata
 from collections.abc import Callable
 from urllib.parse import quote
@@ -7,7 +8,7 @@ from urllib.parse import quote
 import httpx
 
 from dictionary.base import DictionaryError
-from dictionary.entry import DictionaryEntry, DictionaryExample
+from dictionary.entry import MAX_ETYMOLOGY_LENGTH, DictionaryEntry, DictionaryExample
 
 logger = logging.getLogger(__name__)
 
@@ -111,8 +112,9 @@ def strip_mw_markup(raw: str) -> str:
 
 # Cross-reference notes inside a definition ("compare waterfowl"), dropped.
 _NOTE_RE = re.compile(r"\{(dx|dx_def|dx_ety|ma)\}.*?\{/\1\}")
-# Tokens that carry a word ({sx|fellow||}, {d_link|craniate|craniate}), kept as the word.
-_LINK_RE = re.compile(r"\{(?:sx|a_link|d_link|i_link|et_link|mat|dxt)\|([^|}]*)[^}]*\}")
+# Tokens that carry a word ({sx|fellow||}, {d_link|craniate|craniate}), kept as
+# the word, without MW's number for the entry it links to ({et_link|hut:1|hut:1}).
+_LINK_RE = re.compile(r"\{(?:sx|a_link|d_link|i_link|et_link|mat|dxt)\|([^|}]*?)(?::b?\d+)?(?:\|[^}]*)?\}")
 MAX_DEFINITIONS_FROM_SENSES = 3
 
 
@@ -196,6 +198,31 @@ def extract_image_desc(word) -> str | None:
     if not art.get("artid"):
         return None
     return _definition_text(art.get("capt") or "") or None
+
+
+# Tokens in an etymology that stand for a character, which stripping would lose.
+_CHARACTER_TOKENS = {"{ldquo}": "\u201c", "{rdquo}": "\u201d", "{gloss}": "[", "{/gloss}": "]", "{p_br}": " "}
+
+
+def extract_etymology(word) -> str | None:
+    """Where the headword comes from, as plain text, or None if MW doesn't say.
+
+    Only the `text` parts of the entry's `et` (MW API docs, 2.26): its
+    supplemental notes (`et_snote`) and pointers to other entries ("more at
+    fly") are dropped. A part of an unexpected shape is ignored: it isn't
+    worth losing the whole entry, which is what raising here would do.
+    """
+    et = word.get("et")
+    if not isinstance(et, list):
+        return None
+    raw = " ".join(
+        part[1]
+        for part in et
+        if isinstance(part, list) and len(part) == 2 and part[0] == "text" and isinstance(part[1], str)
+    )
+    for token, character in _CHARACTER_TOKENS.items():
+        raw = raw.replace(token, character)
+    return textwrap.shorten(_definition_text(raw), MAX_ETYMOLOGY_LENGTH, placeholder="…") or None
 
 
 def _format_example(example):

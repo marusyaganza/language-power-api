@@ -64,6 +64,18 @@ async def test_a_mock_word_is_saved_with_its_media(client):
     assert response.json()["img_url"] == SAMPLE_MEDIA["es", "gato"]["img_url"]
 
 
+async def test_the_etymology_is_found_and_saved_with_the_word(client):
+    [cat] = await search(client, "cat", "en")
+    assert cat["etymology"].endswith("compare Spanish gato")  # no markup, no "more at"
+
+    response = await client.post("/words/save", json=cat)
+    assert response.status_code == 201, response.text
+    assert response.json()["etymology"] == cat["etymology"]
+
+    journeys = await search(client, "journey", "en")
+    assert [word["etymology"] for word in journeys] == [None, None]
+
+
 async def test_the_fixture_words_cover_every_game(client):
     """Each language has at least 4 words (choice games need 4), and Spanish has all three genders."""
     assert all(len(words) >= 4 for words in FIXTURE_WORDS.values())

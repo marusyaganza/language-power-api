@@ -60,6 +60,16 @@ async def test_a_new_release_updates_entries_and_deletes_the_ones_it_no_longer_h
     assert list(releases) == ["2025-12-19", "2026-06-19"]
 
 
+async def test_importing_again_fills_the_origin_of_entries_already_there(db, tmp_path):
+    # As on a database imported before the column existed.
+    old = write(tmp_path / "old", "001.xml", entry(1, "보기", sense(english("example"))))
+    await import_release(db, [old], release="2026-06-19", commit=None)
+    new = write(tmp_path / "new", "001.xml", entry(1, "보기", sense(english("example")), origin="例示"))
+    await import_release(db, [new], release="2026-06-19", commit=None)
+
+    assert await db.scalar(select(KrdictEntry.origin)) == "例示"
+
+
 async def test_importing_the_same_release_again_rewrites_no_row(db, tmp_path):
     # xmin is the transaction that last wrote the row; an update changes it.
     async def row_versions():

@@ -1,5 +1,10 @@
 from core.language import Language
-from dictionary.merriam_webster.api import extract_image, extract_image_desc, extract_transcription
+from dictionary.merriam_webster.api import (
+    extract_etymology,
+    extract_image,
+    extract_image_desc,
+    extract_transcription,
+)
 from dictionary.merriam_webster.provider import MerriamWebsterProvider
 from settings import settings
 
@@ -20,4 +25,5 @@ class EnglishDictionaryProvider(MerriamWebsterProvider):
             "transcription": extract_transcription(entry),
             "img_url": extract_image(entry),
             "img_desc": extract_image_desc(entry),
+            "etymology": extract_etymology(entry),
         }

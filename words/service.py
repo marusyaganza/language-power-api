@@ -303,6 +303,8 @@ async def save_word(db: AsyncSession, user_id: int, payload: WordCreate) -> Word
         img_desc=payload.img_desc,
         gender=payload.gender,
         offensive=payload.offensive,
+        notes=payload.notes,
+        etymology=payload.etymology,
         examples=_to_examples(payload.examples),
     )
     db.add(word)
@@ -321,9 +323,10 @@ async def save_word(db: AsyncSession, user_id: int, payload: WordCreate) -> Word
 async def update_word(db: AsyncSession, user_id: int, word_id: int, payload: WordUpdate) -> Word:
     """Apply a partial edit to one of the user's saved words.
 
-    Only `defs`, `audio_url`, `img_url`, `img_desc` and `examples` can be
-    edited. A field missing from the request is left unchanged. Sent as null
-    (or an empty string), `audio_url`, `img_url` and `img_desc` are cleared,
+    Only `defs`, `audio_url`, `img_url`, `img_desc`, `notes`, `etymology` and
+    `examples` can be edited. A field missing from the request is left
+    unchanged. Sent as null (or an empty string), `audio_url`, `img_url`,
+    `img_desc`, `notes` and `etymology` are cleared,
     while `defs` and `examples` are left unchanged: a word always has
     definitions. `examples`, when given, replaces the whole list (an empty
     list removes every example).
@@ -384,6 +387,10 @@ async def update_word(db: AsyncSession, user_id: int, word_id: int, payload: Wor
         _set_img_url(word, payload.img_url, img_desc_sent="img_desc" in sent)
     if "img_desc" in sent:
         word.img_desc = payload.img_desc
+    if "notes" in sent:
+        word.notes = payload.notes
+    if "etymology" in sent:
+        word.etymology = payload.etymology
     if payload.examples is not None:
         # The old rows are deleted by cascade="all, delete-orphan" on
         # Word.examples (models.py), so reassigning the list is enough.
