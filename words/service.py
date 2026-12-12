@@ -22,16 +22,18 @@ Rules that apply to every function below:
 import logging
 import unicodedata
 from dataclasses import dataclass
+from datetime import date
 from math import ceil
 
 from psycopg.errors import UniqueViolation
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from audio import service as audio_service
 from core import utc_day
 from core.language import Language
 from core.media_storage import StorageError
+from core.row_id import MAX_ROW_ID
 from dictionary.base import DictionaryError
 from dictionary.providers import PROVIDERS
 from images import picks as image_picks
@@ -179,7 +181,8 @@ async def search_words(db: AsyncSession, user_id: int, *, query: str, language: 
     With search limits set (`settings.searches_per_language`,
     `settings.daily_searches_per_language`), the search is counted and
     committed before the dictionary is called: every search that reaches the
-    dictionary counts, whatever it returns, and a refused one doesn't.
+    dictionary counts, whatever it returns, and a refused one doesn't. A search
+    the dictionary fails to answer is given back.
     `searches_left` is what the user has left in `language` afterwards (None
     without a per-account limit).
 
@@ -189,17 +192,21 @@ async def search_words(db: AsyncSession, user_id: int, *, query: str, language: 
         DailySearchLimitReachedError: today's searches in `language` are used up.
         DefinitionNotFoundError: the dictionary returned nothing at all.
         DictionaryUnavailableError: the dictionary failed (unreachable, timed
-            out, or an error response). The cause is logged, not returned.
+            out, or an error response). The cause is logged, not returned, and
+            the search doesn't count.
     """
     provider = PROVIDERS.get(language)
     if provider is None:
         raise UnsupportedLanguageError(f"Unsupported language: {language}")
-    searches_left = await _count_search(db, user_id, language)
+    counted = await _count_search(db, user_id, language)
+    searches_left = counted.searches_left if counted else None
 
     try:
         results = await provider.fetch(query)
     except DictionaryError as exc:
         logger.warning("Dictionary lookup failed for language=%s: %s", language, exc)
+        if counted:
+            await _give_back_search(db, user_id, language, counted)
         raise DictionaryUnavailableError("Dictionary is unavailable, try again later") from exc
     if results.is_empty:
         raise DefinitionNotFoundError("Word not found")
@@ -238,12 +245,21 @@ async def get_search_limits(db: AsyncSession, user_id: int) -> SearchLimits:
 _LANGUAGE_NAMES = {Language.EN: "English", Language.ES: "Spanish", Language.KO: "Korean"}
 
 
-async def _count_search(db: AsyncSession, user_id: int, language: str) -> int | None:
-    """Count a search against the limits that are set, and return the user's searches left.
+@dataclass(frozen=True)
+class _CountedSearch:
+    """A search counted against the limits: what to give back if the dictionary fails."""
+
+    per_account: bool
+    day: date | None  # the UTC day it was counted on, if the daily limit is set
+    searches_left: int | None  # None without a per-account limit
+
+
+async def _count_search(db: AsyncSession, user_id: int, language: str) -> _CountedSearch | None:
+    """Count a search against the limits that are set.
 
     Commits, so the counts' row locks aren't held while the dictionary is
     called, and rolls back if a limit refuses the search, so a refused search
-    uses up nothing. Returns None without a per-account limit.
+    uses up nothing. Returns None where searches aren't limited.
 
     Raises:
         SearchLimitReachedError: the user has no searches left in `language`.
@@ -254,7 +270,7 @@ async def _count_search(db: AsyncSession, user_id: int, language: str) -> int | 
     if per_account is None and per_day is None:
         return None
 
-    searches_left = None
+    searches_left = day = None
     if per_account is not None:
         count = await repository.add_search(db, user_id, language, limit=per_account)
         if count is None:
@@ -264,11 +280,30 @@ async def _count_search(db: AsyncSession, user_id: int, language: str) -> int | 
         searches_left = per_account - count
     if per_day is not None:
         now = utc_day.now()
-        if await repository.add_daily_search(db, now.date(), language, limit=per_day) is None:
+        day = now.date()
+        if await repository.add_daily_search(db, day, language, limit=per_day) is None:
             await db.rollback()  # the user's own count goes back too
             raise DailySearchLimitReachedError(retry_after=utc_day.seconds_until_next_day(now))
     await db.commit()
-    return searches_left
+    return _CountedSearch(per_account=per_account is not None, day=day, searches_left=searches_left)
+
+
+async def _give_back_search(db: AsyncSession, user_id: int, language: str, counted: _CountedSearch) -> None:
+    """Uncount a search the dictionary failed to answer, on the day it was counted.
+
+    Its own commit: the count was committed before the dictionary was called.
+    If that fails, the search stays counted; the dictionary's error is what
+    the user is told about, not this one.
+    """
+    try:
+        if counted.per_account:
+            await repository.remove_search(db, user_id, language)
+        if counted.day is not None:
+            await repository.remove_daily_search(db, counted.day, language)
+        await db.commit()
+    except SQLAlchemyError:
+        await db.rollback()
+        logger.warning("Couldn't give back a failed search for user_id=%s, language=%s", user_id, language)
 
 
 # --------------------------------------------------------------------------- #
@@ -427,14 +462,10 @@ def _set_img_url(word: Word, img_url: str | None, *, img_desc_sent: bool) -> Non
             word.img_desc = None
 
 
-# Postgres' `integer`, the type of words.id: a larger number can't be one.
-_MAX_WORD_ID = 2**31 - 1
-
-
 async def _used_img_url(db: AsyncSession, user_id: int, word_id: str) -> str:
     """The image of the user's word `word_id`, to reuse ("Used before")."""
     img_url = None
-    if word_id.isascii() and word_id.isdigit() and int(word_id) <= _MAX_WORD_ID:
+    if word_id.isascii() and word_id.isdigit() and int(word_id) <= MAX_ROW_ID:
         img_url = await repository.get_img_url(db, user_id, int(word_id))
     if img_url is None:
         raise PickedImageGoneError("That image isn't saved with your words anymore, pick another")

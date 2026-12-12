@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from auth.dependencies import get_current_user
 from core.database import get_db
 from core.enabled_language import EnabledLanguage
+from core.row_id import RowIdPath
 from words import service
 from words.schemas import (
     MAX_QUERY_LENGTH,
@@ -84,7 +85,8 @@ async def search_words(
     spend a user's searches.
 
     404 if the dictionary has no entry,
-    503 if the dictionary itself failed (worth retrying later).
+    503 if the dictionary itself failed (worth retrying later; the search
+    isn't counted).
     Spelling suggestions are a normal 200 response. Where searches are
     limited: 429 when the user has none left in this language, or (with
     `Retry-After`) when today's searches are used up for everyone.
@@ -144,12 +146,12 @@ async def list_vocabulary(
 
 @router.patch("/{word_id}", response_model=WordOut)
 async def edit_word(
-    word_id: int,
+    word_id: RowIdPath,
     payload: WordUpdate,
     db: AsyncSession = Depends(get_db),
     current_user=Depends(get_current_user),
 ):
-    """Edit a saved word. Fields left out of the body are unchanged. 404 if not found.
+    """Edit a saved word. Fields left out of the body are unchanged. 404 if not found, 422 for an impossible id.
 
     With `audio_token` (from POST /audio/generate), that audio becomes the
     word's own: 409 if it expired (generate it again), 422 if it was made for
@@ -168,10 +170,10 @@ async def edit_word(
 
 @router.delete("/{word_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def remove_word(
-    word_id: int,
+    word_id: RowIdPath,
     db: AsyncSession = Depends(get_db),
     current_user=Depends(get_current_user),
 ):
-    """Delete a saved word. 404 if the user has no such word."""
+    """Delete a saved word. 404 if the user has no such word, 422 for an impossible id."""
     with _http_errors():
         await service.delete_word(db, current_user.id, word_id)

@@ -9,7 +9,10 @@ from datetime import timedelta
 import pytest
 from sqlalchemy import func, select, update
 
+from auth import service as auth_service
+from auth.schemas import UserCreate
 from core import utc_day
+from dictionary.base import DictionaryError
 from dictionary.providers import PROVIDERS
 from settings import settings
 from tests.api.conftest import PASSWORD, save_word, signup
@@ -79,6 +82,24 @@ async def test_a_search_with_no_results_still_counts(client, monkeypatch):
     monkeypatch.setattr(settings, "searches_per_language", 2)
     # A query without mock data returns the mock word list: the dictionary was asked.
     assert (await search(client, query="zzz")).json()["searches_left"] == 1
+
+
+async def test_a_search_the_dictionary_fails_is_given_back(client, monkeypatch):
+    monkeypatch.setattr(settings, "searches_per_language", 2)
+    monkeypatch.setattr(settings, "daily_searches_per_language", 1)
+    provider = PROVIDERS["en"]
+    real_fetch = provider.fetch
+
+    async def failing_fetch(query):
+        raise DictionaryError("MW request failed: ConnectTimeout")
+
+    monkeypatch.setattr(provider, "fetch", failing_fetch)
+    assert (await search(client)).status_code == 503
+    assert (await client.get("/words/search-limits")).json()["searches_left"]["en"] == 2
+
+    # Today's only search is still there, for anyone.
+    monkeypatch.setattr(provider, "fetch", real_fetch)
+    assert (await search(client)).json()["searches_left"] == 1
 
 
 async def test_todays_searches_are_shared_by_everyone(client, make_client, monkeypatch, lookups):
@@ -192,6 +213,25 @@ async def test_a_signup_deletes_expired_accounts(make_client, db, monkeypatch):
     assert old_user["id"] not in remaining
     assert recent_user["id"] in remaining
     assert await db.scalar(select(func.count()).select_from(User)) == 2
+
+
+async def test_a_signup_that_deletes_expired_accounts_commits_once(make_client, db, monkeypatch):
+    # The deletion and the new account are one write: a failed signup deletes nothing.
+    monkeypatch.setattr(settings, "account_ttl_hours", 24)
+    old = await signup(make_client())
+    await _age_account(db, old["id"], 25)
+    commits = []
+    real_commit = db.commit
+
+    async def counted_commit():
+        commits.append(1)
+        await real_commit()
+
+    monkeypatch.setattr(db, "commit", counted_commit)
+    await auth_service.signup(db, UserCreate(email="new@example.com", password=PASSWORD))
+
+    assert len(commits) == 1
+    assert old["id"] not in set(await db.scalars(select(User.id)))
 
 
 async def test_accounts_never_expire_by_default(make_client, db):

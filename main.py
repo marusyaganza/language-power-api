@@ -42,8 +42,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 # Shown at the top of /docs and /redoc.
 _DESCRIPTION = """\
 Backend of [Language Power](https://github.com/marusyaganza/language-power-api), a vocabulary trainer
-for English and Spanish: dictionary search, a personal vocabulary, and games scheduled by spaced
-repetition.
+for English and Spanish, with Korean in beta: dictionary search, a personal vocabulary, and games
+scheduled by spaced repetition.
 
 Authentication is a session cookie set by `POST /auth/login` or `POST /auth/signup`. Opened from the
 app's own site, "Try it out" uses the session of the app open in the same browser.

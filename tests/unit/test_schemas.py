@@ -3,7 +3,7 @@ import pytest
 from pydantic import ValidationError
 
 from auth.schemas import LoginRequest, UserCreate
-from games.schemas import GameSettingsUpdate
+from games.schemas import MAX_ANSWER_LENGTH, AnswerRequest, GameSettingsUpdate
 from words import schemas
 from words.schemas import ExampleIn, WordCreate, WordUpdate
 
@@ -194,3 +194,11 @@ def test_login_has_no_minimum_password_length():
 def test_email_is_trimmed_and_lowercased(schema):
     user = schema(email="  Foo.Bar@Example.COM ", password="a" * 8)
     assert user.email == "foo.bar@example.com"
+
+
+def test_an_answer_holds_a_whole_definition_but_not_megabytes():
+    # Regression: an unlimited typed answer of 5 MB took 1.6 s to grade, blocking every other request.
+    assert AnswerRequest(word_id=1, answer="x" * MAX_ANSWER_LENGTH)
+    assert MAX_ANSWER_LENGTH >= schemas.MAX_DEFINITION_LENGTH  # "pick the meaning" answers with one
+    with pytest.raises(ValidationError):
+        AnswerRequest(word_id=1, answer="x" * (MAX_ANSWER_LENGTH + 1))

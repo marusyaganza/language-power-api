@@ -546,3 +546,9 @@ async def test_reusing_from_a_word_without_an_image_is_409(client, images_on):
     word = await save_word(client, "can", defs=["dog"])
 
     assert (await edit(client, word["id"], img_pick={"source": "used", "id": str(bare["id"])})).status_code == 409
+
+
+# Regression: an id outside PostgreSQL's integer range was a 500.
+async def test_suggestions_for_an_impossible_word_id_are_422(client, images_on):
+    response = await client.get("/images/suggestions", params={"word_id": 2**31})
+    assert response.status_code == 422

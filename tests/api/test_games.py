@@ -2,6 +2,7 @@
 import pytest
 from sqlalchemy import select, update
 
+from games import repository
 from games.models import Game, ReviewLog, WordProgress
 from games.seed import sync_games
 from games.session_store import GAME_SESSION_TTL_SECONDS, _game_session_key
@@ -70,6 +71,8 @@ async def test_list_counts_the_words_each_game_can_use(client, games):
 
 async def test_unknown_game(client, games):
     assert (await client.post("/games/999999/sessions", json={"language": "es"})).status_code == 404
+    # Regression: an id outside PostgreSQL's integer range was a 500.
+    assert (await client.post(f"/games/{2**31}/sessions", json={"language": "es"})).status_code == 422
 
 
 async def test_start_needs_a_language(client, games):
@@ -327,3 +330,16 @@ async def test_result_finishes_the_session_and_counts_unanswered(client, games):
 
 async def test_result_of_an_unknown_session(client, games):
     assert (await result(client, {"session_id": "not-a-session"})).status_code == 404
+
+
+async def test_progress_is_only_read_for_the_owners_words(client, make_client, db, games):
+    word = await save_word(client, "casa")
+    _, session = await start(client, "type_word")
+    assert (await answer(client, session, word["id"], "casa")).status_code == 200
+    owner = (await client.get("/auth/me")).json()["id"]
+    other = await signup(make_client())
+
+    assert await repository.get_word_progress(db, owner, word["id"], "type_word") is not None
+    assert await repository.get_word_progress(db, other["id"], word["id"], "type_word") is None
+    assert list(await repository.get_review_dates(db, owner, "type_word", [word["id"]])) == [word["id"]]
+    assert await repository.get_review_dates(db, other["id"], "type_word", [word["id"]]) == {}

@@ -18,6 +18,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from auth.dependencies import get_current_user
 from core.database import get_db
 from core.enabled_language import EnabledLanguage
+from core.row_id import RowIdPath
 from games import service
 from games.schemas import (
     AnswerRequest,
@@ -79,7 +80,7 @@ async def list_games(
     status_code=status.HTTP_201_CREATED,
 )
 async def start_game_session(
-    game_id: int,
+    game_id: RowIdPath,
     payload: GameSessionCreate,
     user=Depends(get_current_user),
     db: AsyncSession = Depends(get_db),

@@ -2,7 +2,7 @@
 
 from datetime import date
 
-from sqlalchemy import Row, func, select
+from sqlalchemy import Row, func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
@@ -169,6 +169,24 @@ async def add_daily_search(db: AsyncSession, day: date, language: str, *, limit:
         .returning(DailySearchCount.count)
     )
     return await db.scalar(stmt)
+
+
+async def remove_search(db: AsyncSession, user_id: int, language: str) -> None:
+    """Take back one search counted by `add_search`."""
+    await db.execute(
+        update(SearchCount)
+        .where(SearchCount.user_id == user_id, SearchCount.language == language, SearchCount.count > 0)
+        .values(count=SearchCount.count - 1)
+    )
+
+
+async def remove_daily_search(db: AsyncSession, day: date, language: str) -> None:
+    """Take back one search counted by `add_daily_search`."""
+    await db.execute(
+        update(DailySearchCount)
+        .where(DailySearchCount.day == day, DailySearchCount.language == language, DailySearchCount.count > 0)
+        .values(count=DailySearchCount.count - 1)
+    )
 
 
 async def get_search_counts(db: AsyncSession, user_id: int) -> dict[str, int]:

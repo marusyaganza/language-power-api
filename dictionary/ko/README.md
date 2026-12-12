@@ -48,7 +48,7 @@ python -m dictionary.ko.import_krdict ~/krdict-2026-06-19 --release 2026-06-19 -
 
 It takes about half a minute, prints the entries per level and what it skipped, and runs in one transaction: the app sees the old release or the new one, never a mix. Running it again is safe. Without an import, Korean searches simply find nothing.
 
-The table takes about 45 MB.
+The table takes about 45 MB after a first import. A re-import that changes many rows leaves their old versions behind until PostgreSQL reuses the space: adding `origin`, which changed two thirds of the rows, took it to about 71 MB. `VACUUM FULL krdict_entries` gives the space back; it locks the table, so Korean searches wait for the few seconds it takes.
 
 ## Updating to a new release
 

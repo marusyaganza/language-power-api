@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from auth.dependencies import get_current_user
 from core.database import get_db
+from core.row_id import RowIdQuery
 from images import service
 from images.base import MAX_QUERY_LENGTH, ImageType
 from images.schemas import ImageHitOut, ImageSearchOut, ImageSuggestionsOut, UsedImageOut
@@ -73,7 +74,7 @@ async def search_images(
 
 @router.get("/suggestions", response_model=ImageSuggestionsOut)
 async def image_suggestions(
-    word_id: int,
+    word_id: RowIdQuery,
     db: AsyncSession = Depends(get_db),
     current_user=Depends(get_current_user),
 ):

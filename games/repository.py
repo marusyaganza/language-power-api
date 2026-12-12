@@ -6,6 +6,7 @@ from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from games.models import Game, GameLanguage, WordProgress
+from words.models import Word
 
 
 async def get_games_for_language(db: AsyncSession, language: str) -> list[Game]:
@@ -24,9 +25,9 @@ async def get_games_for_language(db: AsyncSession, language: str) -> list[Game]:
 
 
 async def get_review_dates(
-    db: AsyncSession, game_type: str, word_ids: list[int]
+    db: AsyncSession, user_id: int, game_type: str, word_ids: list[int]
 ) -> dict[int, tuple[datetime, datetime | None]]:
-    """`(next_review_date, last_reviewed_at)` per word id, for words with progress in this game type."""
+    """`(next_review_date, last_reviewed_at)` per word id, for the user's words with progress in this game type."""
     if not word_ids:
         return {}
     # One bound parameter per id; fine for a personal vocabulary, but
@@ -36,7 +37,10 @@ async def get_review_dates(
             WordProgress.word_id,
             WordProgress.next_review_date,
             WordProgress.last_reviewed_at,
-        ).where(
+        )
+        .join(WordProgress.word)
+        .where(
+            Word.user_id == user_id,
             WordProgress.game_type == game_type,
             WordProgress.word_id.in_(word_ids),
         )
@@ -44,9 +48,13 @@ async def get_review_dates(
     return {row.word_id: (row.next_review_date, row.last_reviewed_at) for row in rows}
 
 
-async def get_word_progress(db: AsyncSession, word_id: int, game_type: str) -> WordProgress | None:
+async def get_word_progress(db: AsyncSession, user_id: int, word_id: int, game_type: str) -> WordProgress | None:
+    """The progress of one of the user's words in a game type; None if it has none or isn't theirs."""
     return await db.scalar(
-        select(WordProgress).where(
+        select(WordProgress)
+        .join(WordProgress.word)
+        .where(
+            Word.user_id == user_id,
             WordProgress.word_id == word_id,
             WordProgress.game_type == game_type,
         )
