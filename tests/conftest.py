@@ -38,6 +38,11 @@ os.environ.update(
         "IMAGE_SEARCH_PROVIDERS": "[]",
         "IMAGE_SAFE_SEARCH": "true",
         "PIXABAY_API_KEY": "",
+        # Example generation off and never real Cloudflare credentials, even if
+        # `.env` sets them; tests that need them set them.
+        "EXAMPLE_GENERATORS": "[]",
+        "CLOUDFLARE_ACCOUNT_ID": "",
+        "CLOUDFLARE_API_TOKEN": "",
     }
 )
 

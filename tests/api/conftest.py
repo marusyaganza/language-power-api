@@ -136,6 +136,9 @@ async def make_client(db, redis, monkeypatch):
         "daily_signup_limit",
         "account_ttl_hours",
         "max_words_per_user",
+        "examples_per_language",
+        "daily_examples_per_language",
+        "example_requests_per_minute",
     ):
         monkeypatch.setattr(settings, name, None)
     # Fresh rate limits for every test (the app's are shared by the process).

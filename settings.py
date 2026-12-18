@@ -5,6 +5,7 @@ from pydantic import Field, PositiveInt, SecretStr, field_validator, model_valid
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 from core.audio_engine import AudioEngine
+from core.example_engine import ExampleEngine
 from core.image_source import ImageSource
 from core.language import Language
 
@@ -97,13 +98,28 @@ class Settings(BaseSettings):
     # The Cloud Storage bucket generated audio and picked images are uploaded to (public read).
     media_bucket: str | None = None
 
+    # Example sentences written by AI. Allowed on a public deployment, but only
+    # with both limits below set (see the check below).
+    # The engines offered, as JSON: EXAMPLE_GENERATORS='["cloudflare"]'.
+    # Empty (the default) turns the feature off, the same way as audio.
+    example_generators: Annotated[list[ExampleEngine], NoDecode] = []
+    cloudflare_account_id: SecretStr | None = None
+    cloudflare_api_token: SecretStr | None = None
+    # Generated examples per language: per account, and per UTC day for everyone
+    # together (Cloudflare's free allowance is shared by all deployments).
+    examples_per_language: PositiveInt | None = None
+    daily_examples_per_language: PositiveInt | None = None
+    # Per account, against repeated clicks.
+    example_requests_per_minute: PositiveInt | None = None
+
     # Error reporting (core.sentry). No DSN: nothing is sent.
     sentry_dsn: SecretStr | None = None
     sentry_environment: str = "local"  # "demo" on the demo, the only deployment with a DSN
     # The commit the image was built from; the Dockerfile sets it from GIT_SHA.
     sentry_release: str | None = None
 
-    model_config = SettingsConfigDict(env_file=".env")
+    # A failed check would otherwise print the raw input, keys included, to the logs.
+    model_config = SettingsConfigDict(env_file=".env", hide_input_in_errors=True)
 
     @model_validator(mode="after")
     def keys_required_without_mocks(self) -> Self:
@@ -112,9 +128,9 @@ class Settings(BaseSettings):
             raise ValueError(f"{', '.join(missing)} must be set when USE_MOCKS is off")
         return self
 
-    @field_validator("audio_engines", "image_search_providers", mode="before")
+    @field_validator("audio_engines", "image_search_providers", "example_generators", mode="before")
     @classmethod
-    def media_list_from_text(cls, value):
+    def feature_list_from_text(cls, value):
         """The environment's text: JSON, or nothing at all for "off"."""
         if isinstance(value, str):
             return json.loads(value) if value.strip() else []
@@ -145,6 +161,35 @@ class Settings(BaseSettings):
         pixabay_key = self.pixabay_api_key.get_secret_value() if self.pixabay_api_key else ""
         if ImageSource.PIXABAY in self.image_search_providers and not pixabay_key.strip():
             raise ValueError("PIXABAY_API_KEY must be set when IMAGE_SEARCH_PROVIDERS has pixabay and USE_MOCKS is off")
+        return self
+
+    @model_validator(mode="after")
+    def examples_need_credentials_and_public_limits(self) -> Self:
+        """Refuse to start with example generation on but unable to work, or unlimited for strangers.
+
+        Unlike the media features it may run on a public deployment: it stores
+        nothing and Cloudflare's free plan stops instead of billing. Without
+        limits, though, strangers could use up the whole day's allowance.
+        """
+        if not self.example_generators or self.use_mocks:
+            return self
+        if ExampleEngine.CLOUDFLARE in self.example_generators:
+            credentials = {
+                "CLOUDFLARE_ACCOUNT_ID": self.cloudflare_account_id,
+                "CLOUDFLARE_API_TOKEN": self.cloudflare_api_token,
+            }
+            missing = [name for name, value in credentials.items() if not value or not value.get_secret_value().strip()]
+            if missing:
+                raise ValueError(
+                    f"{' and '.join(missing)} must be set when EXAMPLE_GENERATORS has cloudflare and USE_MOCKS is off"
+                )
+        limits = {
+            "EXAMPLES_PER_LANGUAGE": self.examples_per_language,
+            "DAILY_EXAMPLES_PER_LANGUAGE": self.daily_examples_per_language,
+        }
+        unset = [name for name, value in limits.items() if value is None]
+        if self.signup_enabled and unset:
+            raise ValueError(f"{' and '.join(unset)} must be set when EXAMPLE_GENERATORS and SIGNUP_ENABLED are on")
         return self
 
 
