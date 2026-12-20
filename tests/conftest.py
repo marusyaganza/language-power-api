@@ -66,3 +66,10 @@ from audio.synthesizers import SYNTHESIZERS  # noqa: E402
 # The same for text-to-speech: tests never call Google.
 if not all(isinstance(synthesizer, MockGoogleSpeechSynthesizer) for synthesizer in SYNTHESIZERS.values()):
     raise RuntimeError(f"Tests must use mock speech synthesizers, got {SYNTHESIZERS}")
+
+from examples.generators import EXAMPLE_GENERATORS  # noqa: E402
+from examples.mock import MockCloudflareExampleGenerator  # noqa: E402
+
+# And for example sentences: tests never call Cloudflare.
+if not all(isinstance(generator, MockCloudflareExampleGenerator) for generator in EXAMPLE_GENERATORS.values()):
+    raise RuntimeError(f"Tests must use mock example generators, got {EXAMPLE_GENERATORS}")
