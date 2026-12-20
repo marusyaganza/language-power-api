@@ -31,6 +31,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from audio import service as audio_service
 from core import utc_day
+from core.count_kind import CountKind
 from core.language import Language
 from core.media_storage import StorageError
 from core.row_id import MAX_ROW_ID
@@ -235,7 +236,7 @@ async def get_search_limits(db: AsyncSession, user_id: int) -> SearchLimits:
     languages = settings.enabled_languages
     if limit is None:
         return SearchLimits(limit=None, searches_left={language: None for language in languages})
-    counts = await repository.get_search_counts(db, user_id)
+    counts = await repository.get_counts(db, user_id, CountKind.SEARCH)
     return SearchLimits(
         limit=limit,
         searches_left={language: max(limit - counts.get(language, 0), 0) for language in languages},
@@ -272,7 +273,7 @@ async def _count_search(db: AsyncSession, user_id: int, language: str) -> _Count
 
     searches_left = day = None
     if per_account is not None:
-        count = await repository.add_search(db, user_id, language, limit=per_account)
+        count = await repository.add_count(db, user_id, CountKind.SEARCH, language, limit=per_account)
         if count is None:
             raise SearchLimitReachedError(
                 f"You've used your {per_account} {_LANGUAGE_NAMES[language]} searches in this demo"
@@ -281,7 +282,7 @@ async def _count_search(db: AsyncSession, user_id: int, language: str) -> _Count
     if per_day is not None:
         now = utc_day.now()
         day = now.date()
-        if await repository.add_daily_search(db, day, language, limit=per_day) is None:
+        if await repository.add_daily_count(db, day, CountKind.SEARCH, language, limit=per_day) is None:
             await db.rollback()  # the user's own count goes back too
             raise DailySearchLimitReachedError(retry_after=utc_day.seconds_until_next_day(now))
     await db.commit()
@@ -297,9 +298,9 @@ async def _give_back_search(db: AsyncSession, user_id: int, language: str, count
     """
     try:
         if counted.per_account:
-            await repository.remove_search(db, user_id, language)
+            await repository.remove_count(db, user_id, CountKind.SEARCH, language)
         if counted.day is not None:
-            await repository.remove_daily_search(db, counted.day, language)
+            await repository.remove_daily_count(db, counted.day, CountKind.SEARCH, language)
         await db.commit()
     except SQLAlchemyError:
         await db.rollback()
