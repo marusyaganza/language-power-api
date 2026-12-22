@@ -96,6 +96,7 @@ Some rules hold everywhere:
 | `games/` | Game sessions, answer grading, spaced repetition and per-user settings |
 | `audio/` | Audio generation (beta): one synthesizer per engine (Google Cloud Text-to-Speech) and a mock, the voices, and the `/audio` routes |
 | `images/` | Image search (beta): one search per source (Pixabay) and a mock, the 24-hour cache, a word's English meaning as the query, the download and WebP conversion, and the `/images` routes |
+| `examples/` | AI example sentences (in development): one generator per provider (Cloudflare Workers AI) and a mock, the prompt, the checks on the answer, and the `/examples` routes |
 | `dictionary/` | One provider per language (`en/`, `es/`, `ko/`), the shared Merriam-Webster code (`merriam_webster/`), and the mock providers. `ko/` also holds the Korean tables and their import script ([ko/README.md](dictionary/ko/README.md)). [dictionary/README.md](dictionary/README.md) lists the steps for adding a language |
 | `dictionary/fixtures/` | Made-up entries in each source's format, with sample audio and pictures, for tests and local development ([fixtures/README.md](dictionary/fixtures/README.md)) |
 | `alembic/` | Database migrations |
@@ -216,6 +217,7 @@ Every new pull request also gets an AI review: Claude (through [Claude Code GitH
   | `/users/me/game-settings` | Spaced-repetition settings and presets |
   | `/audio` | Generating a word's audio and listing voices (beta; answers 404 unless `AUDIO_ENGINES` is set) |
   | `/images` | Searching for a word's image and suggesting what to search (beta; answers 404 unless `IMAGE_SEARCH_PROVIDERS` is set) |
+  | `/examples` | Asking AI for an example sentence, and the examples left (in development; answers 404 unless `EXAMPLE_GENERATORS` is set) |
 
 - **Errors:** services raise domain errors, and each router maps them to a status code, for example 404 for a word that does not exist, 409 for a word already saved, and 503 when the dictionary is unavailable. Request validation errors are 422.
 

@@ -68,9 +68,15 @@ __all__ = [
     "SearchLimitReachedError",
     "DailySearchLimitReachedError",
     "WordLimitReachedError",
+    "CountLimitReachedError",
+    "DailyCountLimitReachedError",
     "VOCABULARY_PAGE_SIZE",
     "search_words",
     "get_search_limits",
+    "CountedUse",
+    "count_use",
+    "give_back_use",
+    "uses_left",
     "save_word",
     "update_word",
     "delete_word",
@@ -129,6 +135,25 @@ class DailySearchLimitReachedError(WordsError):
         self.retry_after = retry_after
 
 
+class CountLimitReachedError(WordsError):
+    """`count_use`: the user has used everything their account allows of one kind in a language.
+
+    Callers raise their own error instead, with a message for the user.
+    """
+
+
+class DailyCountLimitReachedError(WordsError):
+    """`count_use`: everyone together has used today's allowance of one kind in a language.
+
+    `retry_after` is the whole seconds until the next UTC day. Callers raise
+    their own error instead, with a message for the user.
+    """
+
+    def __init__(self, retry_after: int):
+        super().__init__("Today's allowance is used up")
+        self.retry_after = retry_after
+
+
 class WordLimitReachedError(WordsError):
     """The user has saved as many words as an account may have."""
 
@@ -159,6 +184,89 @@ class PickedImageGoneError(WordsError):
 
 class PickedImageUnavailableError(WordsError):
     """The picked image couldn't be fetched right now; saving again may work."""
+
+
+# --------------------------------------------------------------------------- #
+# The demo's counts: searches and generated examples
+# --------------------------------------------------------------------------- #
+
+
+@dataclass(frozen=True)
+class CountedUse:
+    """A search or generated example counted against the limits: what to give back if it fails."""
+
+    kind: CountKind
+    language: str
+    per_account: bool
+    day: date | None  # the UTC day it was counted on, if the daily limit is set
+    left: int | None  # what the user has left afterwards; None without a per-account limit
+
+
+async def count_use(
+    db: AsyncSession,
+    user_id: int,
+    kind: CountKind,
+    language: str,
+    *,
+    per_account: int | None,
+    per_day: int | None,
+) -> CountedUse | None:
+    """Count one use of `kind` against the limits that are set (None: no limit).
+
+    Commits, so the counts' row locks aren't held while the dictionary or the
+    AI is called, and rolls back if a limit refuses the use, so a refused one
+    uses up nothing. Returns None where neither limit is set.
+
+    Raises:
+        CountLimitReachedError: the user has none left in `language`.
+        DailyCountLimitReachedError: today's are used up in `language`, for everyone.
+    """
+    if per_account is None and per_day is None:
+        return None
+
+    left = day = None
+    if per_account is not None:
+        count = await repository.add_count(db, user_id, kind, language, limit=per_account)
+        if count is None:
+            raise CountLimitReachedError(f"No {kind} left in {language}")
+        left = per_account - count
+    if per_day is not None:
+        now = utc_day.now()
+        day = now.date()
+        if await repository.add_daily_count(db, day, kind, language, limit=per_day) is None:
+            await db.rollback()  # the user's own count goes back too
+            raise DailyCountLimitReachedError(retry_after=utc_day.seconds_until_next_day(now))
+    await db.commit()
+    return CountedUse(kind=kind, language=language, per_account=per_account is not None, day=day, left=left)
+
+
+async def give_back_use(db: AsyncSession, user_id: int, counted: CountedUse) -> None:
+    """Uncount a use that failed (the dictionary or the AI didn't answer), on the day it was counted.
+
+    Its own commit: the count was committed before the call. If that fails,
+    the use stays counted; the call's error is what the user is told about,
+    not this one.
+    """
+    try:
+        if counted.per_account:
+            await repository.remove_count(db, user_id, counted.kind, counted.language)
+        if counted.day is not None:
+            await repository.remove_daily_count(db, counted.day, counted.kind, counted.language)
+        await db.commit()
+    except SQLAlchemyError:
+        await db.rollback()
+        logger.warning(
+            "Couldn't give back a failed %s for user_id=%s, language=%s", counted.kind, user_id, counted.language
+        )
+
+
+async def uses_left(db: AsyncSession, user_id: int, kind: CountKind, limit: int | None) -> dict[Language, int | None]:
+    """What the user has left of `kind` in each language offered, with `limit` per language (None: no limit)."""
+    languages = settings.enabled_languages
+    if limit is None:
+        return {language: None for language in languages}
+    counts = await repository.get_counts(db, user_id, kind)
+    return {language: max(limit - counts.get(language, 0), 0) for language in languages}
 
 
 # --------------------------------------------------------------------------- #
@@ -200,14 +308,14 @@ async def search_words(db: AsyncSession, user_id: int, *, query: str, language: 
     if provider is None:
         raise UnsupportedLanguageError(f"Unsupported language: {language}")
     counted = await _count_search(db, user_id, language)
-    searches_left = counted.searches_left if counted else None
+    searches_left = counted.left if counted else None
 
     try:
         results = await provider.fetch(query)
     except DictionaryError as exc:
         logger.warning("Dictionary lookup failed for language=%s: %s", language, exc)
         if counted:
-            await _give_back_search(db, user_id, language, counted)
+            await give_back_use(db, user_id, counted)
         raise DictionaryUnavailableError("Dictionary is unavailable, try again later") from exc
     if results.is_empty:
         raise DefinitionNotFoundError("Word not found")
@@ -233,78 +341,35 @@ async def get_search_limits(db: AsyncSession, user_id: int) -> SearchLimits:
     Without a limit (`settings.searches_per_language` unset), both are None.
     """
     limit = settings.searches_per_language
-    languages = settings.enabled_languages
-    if limit is None:
-        return SearchLimits(limit=None, searches_left={language: None for language in languages})
-    counts = await repository.get_counts(db, user_id, CountKind.SEARCH)
-    return SearchLimits(
-        limit=limit,
-        searches_left={language: max(limit - counts.get(language, 0), 0) for language in languages},
-    )
+    return SearchLimits(limit=limit, searches_left=await uses_left(db, user_id, CountKind.SEARCH, limit))
 
 
 _LANGUAGE_NAMES = {Language.EN: "English", Language.ES: "Spanish", Language.KO: "Korean"}
 
 
-@dataclass(frozen=True)
-class _CountedSearch:
-    """A search counted against the limits: what to give back if the dictionary fails."""
-
-    per_account: bool
-    day: date | None  # the UTC day it was counted on, if the daily limit is set
-    searches_left: int | None  # None without a per-account limit
-
-
-async def _count_search(db: AsyncSession, user_id: int, language: str) -> _CountedSearch | None:
-    """Count a search against the limits that are set.
-
-    Commits, so the counts' row locks aren't held while the dictionary is
-    called, and rolls back if a limit refuses the search, so a refused search
-    uses up nothing. Returns None where searches aren't limited.
+async def _count_search(db: AsyncSession, user_id: int, language: str) -> CountedUse | None:
+    """Count a search against the search limits (`count_use`), with the search errors.
 
     Raises:
         SearchLimitReachedError: the user has no searches left in `language`.
         DailySearchLimitReachedError: today's searches in `language` are used up.
     """
     per_account = settings.searches_per_language
-    per_day = settings.daily_searches_per_language
-    if per_account is None and per_day is None:
-        return None
-
-    searches_left = day = None
-    if per_account is not None:
-        count = await repository.add_count(db, user_id, CountKind.SEARCH, language, limit=per_account)
-        if count is None:
-            raise SearchLimitReachedError(
-                f"You've used your {per_account} {_LANGUAGE_NAMES[language]} searches in this demo"
-            )
-        searches_left = per_account - count
-    if per_day is not None:
-        now = utc_day.now()
-        day = now.date()
-        if await repository.add_daily_count(db, day, CountKind.SEARCH, language, limit=per_day) is None:
-            await db.rollback()  # the user's own count goes back too
-            raise DailySearchLimitReachedError(retry_after=utc_day.seconds_until_next_day(now))
-    await db.commit()
-    return _CountedSearch(per_account=per_account is not None, day=day, searches_left=searches_left)
-
-
-async def _give_back_search(db: AsyncSession, user_id: int, language: str, counted: _CountedSearch) -> None:
-    """Uncount a search the dictionary failed to answer, on the day it was counted.
-
-    Its own commit: the count was committed before the dictionary was called.
-    If that fails, the search stays counted; the dictionary's error is what
-    the user is told about, not this one.
-    """
     try:
-        if counted.per_account:
-            await repository.remove_count(db, user_id, CountKind.SEARCH, language)
-        if counted.day is not None:
-            await repository.remove_daily_count(db, counted.day, CountKind.SEARCH, language)
-        await db.commit()
-    except SQLAlchemyError:
-        await db.rollback()
-        logger.warning("Couldn't give back a failed search for user_id=%s, language=%s", user_id, language)
+        return await count_use(
+            db,
+            user_id,
+            CountKind.SEARCH,
+            language,
+            per_account=per_account,
+            per_day=settings.daily_searches_per_language,
+        )
+    except CountLimitReachedError as exc:
+        raise SearchLimitReachedError(
+            f"You've used your {per_account} {_LANGUAGE_NAMES[language]} searches in this demo"
+        ) from exc
+    except DailyCountLimitReachedError as exc:
+        raise DailySearchLimitReachedError(retry_after=exc.retry_after) from exc
 
 
 # --------------------------------------------------------------------------- #
