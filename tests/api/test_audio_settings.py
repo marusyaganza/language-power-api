@@ -69,15 +69,21 @@ def test_the_personal_deployment_can_turn_audio_on(monkeypatch):
     env = deploy_env("personal.env.yaml") | {
         "AUDIO_ENGINES": '["google"]',
         "MEDIA_BUCKET": "some-bucket",
-        "PIXABAY_API_KEY": "from-secret-manager",  # its image search needs it
+        # Its image search and AI examples need these.
+        "PIXABAY_API_KEY": "from-secret-manager",
+        "CLOUDFLARE_ACCOUNT_ID": "from-secret-manager",
+        "CLOUDFLARE_API_TOKEN": "from-secret-manager",
     }
 
     assert settings_from(env, monkeypatch).audio_engines == ["google"]
 
 
 def test_the_personal_deployment_starts_with_audio_on_as_it_is(monkeypatch):
-    # Its secrets come from Secret Manager, not the file; image search needs this one.
-    settings = settings_from(deploy_env("personal.env.yaml") | {"PIXABAY_API_KEY": "from-secret-manager"}, monkeypatch)
+    # Its secrets come from Secret Manager, not the file; image search and AI examples need these.
+    secrets = {
+        name: "from-secret-manager" for name in ("PIXABAY_API_KEY", "CLOUDFLARE_ACCOUNT_ID", "CLOUDFLARE_API_TOKEN")
+    }
+    settings = settings_from(deploy_env("personal.env.yaml") | secrets, monkeypatch)
 
     assert (settings.audio_engines, settings.media_bucket) == (["google"], "py-lp-512416-media")
 

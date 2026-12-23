@@ -12,6 +12,7 @@ from settings import Settings, settings
 pytestmark = pytest.mark.anyio
 
 DEPLOY = Path(__file__).resolve().parents[2] / "deploy"
+WORKFLOW = Path(__file__).resolve().parents[2] / ".github" / "workflows" / "deploy.yml"
 CLOUDFLARE_ON = {
     "EXAMPLE_GENERATORS": '["cloudflare"]',
     "CLOUDFLARE_ACCOUNT_ID": "some-account",
@@ -24,6 +25,7 @@ SETTINGS_ENV = (
     *LIMITS,
     "AUDIO_ENGINES",
     "IMAGE_SEARCH_PROVIDERS",
+    "PIXABAY_API_KEY",
     "MEDIA_BUCKET",
     "SIGNUP_ENABLED",
     "USE_MOCKS",
@@ -110,3 +112,38 @@ async def test_the_config_says_whether_example_generation_is_on_and_its_limit(ma
 
     config = (await client.get("/auth/config")).json()
     assert (config["example_generation"], config["examples_per_language"]) == (True, 10)
+
+
+def personal_env() -> dict[str, str]:
+    """The personal deployment's settings, with its other secret as Cloud Run passes it."""
+    env = yaml.safe_load((DEPLOY / "personal.env.yaml").read_text(encoding="utf-8"))
+    return env | {"PIXABAY_API_KEY": "from-secret-manager"}
+
+
+def test_the_personal_deployment_starts_with_examples_on_and_no_limits(monkeypatch):
+    env = personal_env() | {
+        "CLOUDFLARE_ACCOUNT_ID": "from-secret-manager",
+        "CLOUDFLARE_API_TOKEN": "from-secret-manager",
+    }
+
+    built = settings_from(env, monkeypatch)
+
+    assert (built.example_generators, built.examples_per_language) == (["cloudflare"], None)
+
+
+def test_the_personal_deployment_wont_start_without_its_cloudflare_secrets(monkeypatch):
+    with pytest.raises(ValidationError, match="CLOUDFLARE"):
+        settings_from(personal_env(), monkeypatch)
+
+
+def test_the_deploy_workflow_passes_the_cloudflare_secrets_to_personal_only():
+    """--set-secrets fails for a secret missing from the target's project: the demo has no token yet."""
+    workflow = WORKFLOW.read_text(encoding="utf-8")
+
+    assert 'personal) SECRETS="$SECRETS PIXABAY_API_KEY CLOUDFLARE_ACCOUNT_ID CLOUDFLARE_API_TOKEN" ;;' in workflow
+    assert workflow.count("CLOUDFLARE_API_TOKEN") == 1
+
+
+def test_the_demo_still_starts_with_examples_off(monkeypatch):
+    env = yaml.safe_load((DEPLOY / "demo.env.yaml").read_text(encoding="utf-8"))
+    assert settings_from(env, monkeypatch).example_generators == []

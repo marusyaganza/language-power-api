@@ -1,6 +1,6 @@
 from typing import Annotated
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StringConstraints
 
 from core.enabled_language import EnabledLanguage
 from core.language import Language
@@ -20,10 +20,11 @@ ExampleText = Annotated[str, Field(max_length=MAX_EXAMPLE_LENGTH)]
 class ExampleRequest(BaseModel):
     """One sense of a word, as the word form has it: the word needn't be saved yet."""
 
-    name: str = Field(min_length=1, max_length=MAX_NAME_LENGTH)
+    # Stripped, so a blank one is a 422 rather than a word nothing can be checked against.
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=MAX_NAME_LENGTH)]
     language: EnabledLanguage
     fl: str = Field(default="", max_length=MAX_FL_LENGTH)  # part of speech
-    definition: str = Field(min_length=1, max_length=MAX_DEFINITION_LENGTH)
+    definition: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=MAX_DEFINITION_LENGTH)]
     # The word's other forms, to recognise it in the sentence.
     stems: list[Stem] = Field(default=[], max_length=MAX_STEMS)
     # The form's examples: the new one should differ (only the last few are sent to the AI).

@@ -6,7 +6,8 @@ Tested on 21 entries in English, Spanish and Korean with Gemma 4 26B
 The word, its definition and the earlier examples are user text (custom words,
 edited definitions): they go in the user message as JSON data, capped, and the
 instructions are a fixed system message. The answer is JSON, checked and capped,
-so the route is useless as a general chatbot.
+so the route is a poor general chatbot: one short sentence that must use the word,
+per counted request.
 """
 
 import json
@@ -131,14 +132,15 @@ def uses_word(text: str, name: str, stems: Sequence[str], language: Language) ->
     sentence = text.casefold()
     if any(form.strip() and form.casefold() in sentence for form in [name, *stems]):
         return True
-    return all(_part_in(part, sentence, language) for part in name.casefold().split())
+    # Short parts ("de", "up") are too short to check alone, so they're skipped;
+    # at least one part must be checked, or any text would pass ("be up", " ").
+    parts = [part for part in name.casefold().split() if language == Language.KO or len(part) >= 3]
+    return bool(parts) and all(_part_in(part, sentence, language) for part in parts)
 
 
 def _part_in(part: str, sentence: str, language: Language) -> bool:
     if language == Language.KO:
         return re.search(_korean_stem_pattern(part), sentence) is not None
-    if len(part) < 3:  # "de", "up": too short to check alone
-        return True
     prefix = part[:-2] if len(part) >= 5 else part
     return prefix in sentence
 

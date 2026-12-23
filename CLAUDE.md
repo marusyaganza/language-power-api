@@ -13,7 +13,7 @@ python -m pytest -q    # all tests; tests/unit alone needs no database or Redis
 
 ## Layers
 
-Feature modules are split into these layers. `words` and `games` have all three; `auth`, `audio` and `images` have a router and a service only; `users` has a service only.
+Feature modules are split into these layers. `words` and `games` have all three; `auth`, `audio`, `images` and `examples` have a router and a service only; `users` has a service only.
 
 - **Router:** HTTP only. Reads the request, passes the current user to a service, maps the service's domain errors to status codes.
 - **Service:** the rules. Raises domain errors that know nothing about HTTP, and owns the transaction: one `await db.commit()` per write.

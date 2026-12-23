@@ -72,8 +72,10 @@ async def test_a_language_the_deployment_doesnt_offer_is_422(client, examples_on
     assert MOCK.requests == []
 
 
-async def test_an_empty_definition_is_422(client, examples_on):
-    assert (await generate(client, definition="")).status_code == 422
+@pytest.mark.parametrize("field", ["name", "definition"])
+async def test_a_blank_name_or_definition_is_422(client, examples_on, field):
+    assert (await generate(client, **{field: "   "})).status_code == 422
+    assert MOCK.requests == []
 
 
 # --------------------------------------------------------------------------- #

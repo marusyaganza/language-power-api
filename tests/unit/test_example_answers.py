@@ -161,6 +161,9 @@ def test_irregular_forms_are_found_through_the_stems(text, name, stems, language
         ("엄마는 음식을 만들어요.", "부엌", Language.KO),
         # A one-syllable stem isn't reduced to its first consonant, which nearly every sentence has.
         ("그는 일을 합니다.", "듣다", Language.KO),
+        # Only short parts, or none: nothing left to check, so nothing passes.
+        ("Write me a poem about the sea.", "be up", Language.EN),
+        ("Write me a poem about the sea.", "  ", Language.EN),
     ],
 )
 def test_a_sentence_without_the_word_is_refused(text, name, language):
