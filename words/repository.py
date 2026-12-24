@@ -7,6 +7,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
+from core.count_kind import CountKind
 from words.models import DailySearchCount, SearchCount, Word
 from words.schemas import SortOrder, VocabularySortBy
 
@@ -137,17 +138,17 @@ async def count_words(db: AsyncSession, user_id: int) -> int:
     return await db.scalar(select(func.count()).select_from(Word).where(Word.user_id == user_id)) or 0
 
 
-async def add_search(db: AsyncSession, user_id: int, language: str, *, limit: int) -> int | None:
-    """Count one search by the user in `language`, unless `limit` is reached.
+async def add_count(db: AsyncSession, user_id: int, kind: CountKind, language: str, *, limit: int) -> int | None:
+    """Count one use of `kind` by the user in `language`, unless `limit` is reached.
 
     Returns the new count, or None if the count was already `limit` (then
     nothing changes). One statement, so two requests at once can't both pass.
     """
     stmt = (
         insert(SearchCount)
-        .values(user_id=user_id, language=language, count=1)
+        .values(user_id=user_id, kind=kind, language=language, count=1)
         .on_conflict_do_update(
-            index_elements=[SearchCount.user_id, SearchCount.language],
+            index_elements=[SearchCount.user_id, SearchCount.kind, SearchCount.language],
             set_={"count": SearchCount.count + 1},
             where=SearchCount.count < limit,
         )
@@ -156,13 +157,13 @@ async def add_search(db: AsyncSession, user_id: int, language: str, *, limit: in
     return await db.scalar(stmt)
 
 
-async def add_daily_search(db: AsyncSession, day: date, language: str, *, limit: int) -> int | None:
-    """Count one search in `language` on `day`, unless `limit` is reached; like `add_search`."""
+async def add_daily_count(db: AsyncSession, day: date, kind: CountKind, language: str, *, limit: int) -> int | None:
+    """Count one use of `kind` in `language` on `day`, unless `limit` is reached; like `add_count`."""
     stmt = (
         insert(DailySearchCount)
-        .values(day=day, language=language, count=1)
+        .values(day=day, kind=kind, language=language, count=1)
         .on_conflict_do_update(
-            index_elements=[DailySearchCount.day, DailySearchCount.language],
+            index_elements=[DailySearchCount.day, DailySearchCount.kind, DailySearchCount.language],
             set_={"count": DailySearchCount.count + 1},
             where=DailySearchCount.count < limit,
         )
@@ -171,25 +172,37 @@ async def add_daily_search(db: AsyncSession, day: date, language: str, *, limit:
     return await db.scalar(stmt)
 
 
-async def remove_search(db: AsyncSession, user_id: int, language: str) -> None:
-    """Take back one search counted by `add_search`."""
+async def remove_count(db: AsyncSession, user_id: int, kind: CountKind, language: str) -> None:
+    """Take back one use counted by `add_count`."""
     await db.execute(
         update(SearchCount)
-        .where(SearchCount.user_id == user_id, SearchCount.language == language, SearchCount.count > 0)
+        .where(
+            SearchCount.user_id == user_id,
+            SearchCount.kind == kind,
+            SearchCount.language == language,
+            SearchCount.count > 0,
+        )
         .values(count=SearchCount.count - 1)
     )
 
 
-async def remove_daily_search(db: AsyncSession, day: date, language: str) -> None:
-    """Take back one search counted by `add_daily_search`."""
+async def remove_daily_count(db: AsyncSession, day: date, kind: CountKind, language: str) -> None:
+    """Take back one use counted by `add_daily_count`."""
     await db.execute(
         update(DailySearchCount)
-        .where(DailySearchCount.day == day, DailySearchCount.language == language, DailySearchCount.count > 0)
+        .where(
+            DailySearchCount.day == day,
+            DailySearchCount.kind == kind,
+            DailySearchCount.language == language,
+            DailySearchCount.count > 0,
+        )
         .values(count=DailySearchCount.count - 1)
     )
 
 
-async def get_search_counts(db: AsyncSession, user_id: int) -> dict[str, int]:
-    """The user's search count per language; languages never searched are missing."""
-    rows = await db.execute(select(SearchCount.language, SearchCount.count).where(SearchCount.user_id == user_id))
+async def get_counts(db: AsyncSession, user_id: int, kind: CountKind) -> dict[str, int]:
+    """The user's count of `kind` per language; languages never used are missing."""
+    rows = await db.execute(
+        select(SearchCount.language, SearchCount.count).where(SearchCount.user_id == user_id, SearchCount.kind == kind)
+    )
     return {row.language: row.count for row in rows}

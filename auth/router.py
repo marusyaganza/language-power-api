@@ -110,7 +110,9 @@ async def auth_config(db: AsyncSession = Depends(get_db)):
     `languages` are the languages this deployment offers: the frontend shows
     only these. `audio_engines` are the engines that can generate a word's
     audio; empty where audio generation is off. `image_search` is whether a
-    word's image can be searched for.
+    word's image can be searched for. `example_generation` is whether AI can
+    write example sentences, and `examples_per_language` the demo's limit on
+    them; null where there is none.
     """
     return {
         "signup_enabled": service.signups_open(),
@@ -121,6 +123,8 @@ async def auth_config(db: AsyncSession = Depends(get_db)):
         "languages": settings.enabled_languages,
         "audio_engines": settings.audio_engines,
         "image_search": bool(settings.image_search_providers),
+        "example_generation": bool(settings.example_generators),
+        "examples_per_language": settings.examples_per_language,
     }
 
 

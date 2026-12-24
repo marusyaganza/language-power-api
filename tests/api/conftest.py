@@ -29,6 +29,7 @@ import auth.dependencies
 import auth.service
 import core.media_storage
 import core.pending_media
+import examples.service
 import games.session_store
 import images.search_cache
 from auth.rate_limit import AttemptLimiter
@@ -136,6 +137,9 @@ async def make_client(db, redis, monkeypatch):
         "daily_signup_limit",
         "account_ttl_hours",
         "max_words_per_user",
+        "examples_per_language",
+        "daily_examples_per_language",
+        "example_requests_per_minute",
     ):
         monkeypatch.setattr(settings, name, None)
     # Fresh rate limits for every test (the app's are shared by the process).
@@ -160,6 +164,7 @@ async def make_client(db, redis, monkeypatch):
         "_request_limiter",
         AttemptLimiter(settings.request_ip_limit, settings.request_ip_window_seconds),
     )
+    monkeypatch.setattr(examples.service, "_minute_limiters", {})
     # The day's signup count is cached in the process too.
     monkeypatch.setattr(auth.service, "_signups_today", auth.service._DailyCount())
 

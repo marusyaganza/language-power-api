@@ -14,6 +14,7 @@ from core.media_storage import LOCAL_MEDIA_DIR, STORAGE, LocalFolderStorage
 from core.proxy_signature import require_proxy_signature
 from core.redis import redis_client
 from core.sentry import init_sentry
+from examples.router import router as examples_router
 from games.router import router as games_router
 from games.router import settings_router as game_settings_router
 from images.router import router as images_router
@@ -69,6 +70,8 @@ app.include_router(game_settings_router, dependencies=_from_proxy)
 app.include_router(audio_router, dependencies=_from_proxy, include_in_schema=bool(settings.audio_engines))
 # Listed in /docs only where image search is on, the same way.
 app.include_router(images_router, dependencies=_from_proxy, include_in_schema=bool(settings.image_search_providers))
+# And where example generation is on.
+app.include_router(examples_router, dependencies=_from_proxy, include_in_schema=bool(settings.example_generators))
 
 
 @app.get("/health", include_in_schema=False)

@@ -38,6 +38,11 @@ os.environ.update(
         "IMAGE_SEARCH_PROVIDERS": "[]",
         "IMAGE_SAFE_SEARCH": "true",
         "PIXABAY_API_KEY": "",
+        # Example generation off and never real Cloudflare credentials, even if
+        # `.env` sets them; tests that need them set them.
+        "EXAMPLE_GENERATORS": "[]",
+        "CLOUDFLARE_ACCOUNT_ID": "",
+        "CLOUDFLARE_API_TOKEN": "",
     }
 )
 
@@ -61,3 +66,10 @@ from audio.synthesizers import SYNTHESIZERS  # noqa: E402
 # The same for text-to-speech: tests never call Google.
 if not all(isinstance(synthesizer, MockGoogleSpeechSynthesizer) for synthesizer in SYNTHESIZERS.values()):
     raise RuntimeError(f"Tests must use mock speech synthesizers, got {SYNTHESIZERS}")
+
+from examples.generators import EXAMPLE_GENERATORS  # noqa: E402
+from examples.mock import MockCloudflareExampleGenerator  # noqa: E402
+
+# And for example sentences: tests never call Cloudflare.
+if not all(isinstance(generator, MockCloudflareExampleGenerator) for generator in EXAMPLE_GENERATORS.values()):
+    raise RuntimeError(f"Tests must use mock example generators, got {EXAMPLE_GENERATORS}")

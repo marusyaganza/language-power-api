@@ -23,6 +23,8 @@ SETTINGS_ENV = (
     "SIGNUP_ENABLED",
     "USE_MOCKS",
 )
+# Its other secrets, as Cloud Run passes them from Secret Manager: AI examples are on there too.
+CLOUDFLARE_SECRETS = {"CLOUDFLARE_ACCOUNT_ID": "from-secret-manager", "CLOUDFLARE_API_TOKEN": "from-secret-manager"}
 PIXABAY_ON = {"IMAGE_SEARCH_PROVIDERS": '["pixabay"]', "PIXABAY_API_KEY": "some-key", "MEDIA_BUCKET": "some-bucket"}
 
 
@@ -75,7 +77,7 @@ def test_the_refusal_names_every_media_feature_on(monkeypatch):
 
 
 def test_the_personal_deployment_can_turn_image_search_on(monkeypatch):
-    env = deploy_env("personal.env.yaml") | PIXABAY_ON | {"IMAGE_SAFE_SEARCH": "false"}
+    env = deploy_env("personal.env.yaml") | PIXABAY_ON | CLOUDFLARE_SECRETS | {"IMAGE_SAFE_SEARCH": "false"}
     built = settings_from(env, monkeypatch)
 
     assert (built.image_search_providers, built.image_safe_search) == (["pixabay"], False)
@@ -83,7 +85,7 @@ def test_the_personal_deployment_can_turn_image_search_on(monkeypatch):
 
 def test_the_personal_deployment_starts_with_image_search_on_as_it_is(monkeypatch):
     """With the key from Secret Manager, as Cloud Run passes it."""
-    env = deploy_env("personal.env.yaml") | {"PIXABAY_API_KEY": "from-secret-manager"}
+    env = deploy_env("personal.env.yaml") | {"PIXABAY_API_KEY": "from-secret-manager"} | CLOUDFLARE_SECRETS
 
     built = settings_from(env, monkeypatch)
 
@@ -92,14 +94,14 @@ def test_the_personal_deployment_starts_with_image_search_on_as_it_is(monkeypatc
 
 def test_the_personal_deployment_wont_start_without_its_pixabay_secret(monkeypatch):
     with pytest.raises(ValidationError, match="PIXABAY_API_KEY"):
-        settings_from(deploy_env("personal.env.yaml"), monkeypatch)
+        settings_from(deploy_env("personal.env.yaml") | CLOUDFLARE_SECRETS, monkeypatch)
 
 
 def test_the_deploy_workflow_passes_the_pixabay_secret_to_personal_only():
     """--set-secrets replaces every secret on each deploy: one left out would stop personal from starting."""
     workflow = WORKFLOW.read_text(encoding="utf-8")
 
-    assert 'personal) SECRETS="$SECRETS PIXABAY_API_KEY" ;;' in workflow
+    assert 'personal) SECRETS="$SECRETS PIXABAY_API_KEY CLOUDFLARE_ACCOUNT_ID CLOUDFLARE_API_TOKEN" ;;' in workflow
     assert workflow.count("PIXABAY_API_KEY") == 1
 
 

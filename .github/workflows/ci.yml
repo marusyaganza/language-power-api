@@ -96,5 +96,8 @@ jobs:
         run: pip install pip-audit==2.10.1
 
       # requirements-dev.txt includes requirements.txt.
+      # GHSA-rr9w-vmjp-9cg9 (Pillow): needs ImageMath integer divide/modulo, which
+      # the app doesn't use, and no fixed release exists yet. When one does, bump
+      # pillow in requirements.txt and remove the --ignore-vuln flag.
       - name: Audit dependencies
-        run: pip-audit --requirement requirements-dev.txt --progress-spinner off
+        run: pip-audit --requirement requirements-dev.txt --progress-spinner off --ignore-vuln GHSA-rr9w-vmjp-9cg9

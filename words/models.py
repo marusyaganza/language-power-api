@@ -65,20 +65,29 @@ class Example(Base):
 
 
 class SearchCount(Base):
-    """Dictionary searches an account has made in a language (`searches_per_language`)."""
+    """What an account has used in a language, for the demo's per-account limits.
+
+    `kind` (`core.count_kind.CountKind`) says what: dictionary searches
+    (`searches_per_language`) or generated examples (`examples_per_language`).
+    """
 
     __tablename__ = "search_counts"
 
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    kind: Mapped[str] = mapped_column(primary_key=True)
     language: Mapped[str] = mapped_column(primary_key=True)
     count: Mapped[int]
 
 
 class DailySearchCount(Base):
-    """Dictionary searches made by everyone in a language on a UTC day (`daily_searches_per_language`)."""
+    """What everyone together has used in a language on a UTC day, for the demo's daily limits.
+
+    `kind` as in `SearchCount`: `daily_searches_per_language` or `daily_examples_per_language`.
+    """
 
     __tablename__ = "daily_search_counts"
 
     day: Mapped[date] = mapped_column(primary_key=True)
+    kind: Mapped[str] = mapped_column(primary_key=True)
     language: Mapped[str] = mapped_column(primary_key=True)
     count: Mapped[int]
