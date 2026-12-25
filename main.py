@@ -19,6 +19,7 @@ from games.router import router as games_router
 from games.router import settings_router as game_settings_router
 from images.router import router as images_router
 from settings import settings
+from texts.router import router as texts_router
 from words.router import router as words_router
 
 # The app's own log lines go to stderr, which Cloud Run keeps as logs. Without
@@ -72,6 +73,8 @@ app.include_router(audio_router, dependencies=_from_proxy, include_in_schema=boo
 app.include_router(images_router, dependencies=_from_proxy, include_in_schema=bool(settings.image_search_providers))
 # And where example generation is on.
 app.include_router(examples_router, dependencies=_from_proxy, include_in_schema=bool(settings.example_generators))
+# And where texts are on.
+app.include_router(texts_router, dependencies=_from_proxy, include_in_schema=settings.texts_enabled)
 
 
 @app.get("/health", include_in_schema=False)

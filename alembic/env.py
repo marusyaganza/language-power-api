@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import async_engine_from_config
 # them all. Add new model modules here.
 import dictionary.ko.models  # noqa: F401
 import games.models  # noqa: F401
+import texts.models  # noqa: F401
 import users.models  # noqa: F401
 import words.models  # noqa: F401
 from core.database import Base

@@ -112,6 +112,11 @@ class Settings(BaseSettings):
     # Per account, against repeated clicks.
     example_requests_per_minute: PositiveInt | None = None
 
+    # Texts to read and learn words from, for private deployments only (see the
+    # check below): they hold song lyrics and subtitles, fine for one person's
+    # study but not to offer strangers. Off: the /texts routes answer 404.
+    texts_enabled: bool = False
+
     # Error reporting (core.sentry). No DSN: nothing is sent.
     sentry_dsn: SecretStr | None = None
     sentry_environment: str = "local"  # "demo" on the demo, the only deployment with a DSN
@@ -161,6 +166,18 @@ class Settings(BaseSettings):
         pixabay_key = self.pixabay_api_key.get_secret_value() if self.pixabay_api_key else ""
         if ImageSource.PIXABAY in self.image_search_providers and not pixabay_key.strip():
             raise ValueError("PIXABAY_API_KEY must be set when IMAGE_SEARCH_PROVIDERS has pixabay and USE_MOCKS is off")
+        return self
+
+    @model_validator(mode="after")
+    def texts_only_on_private_deployments(self) -> Self:
+        """Refuse to start with texts on a public deployment.
+
+        The same rule as the media features, without their bucket: open signup
+        with real APIs is the public demo, where strangers would store copyrighted
+        texts. With mocks (tests, local development) nobody else uses the app.
+        """
+        if self.texts_enabled and self.signup_enabled and not self.use_mocks:
+            raise ValueError("Texts are for private deployments only: turn off TEXTS_ENABLED or SIGNUP_ENABLED")
         return self
 
     @model_validator(mode="after")

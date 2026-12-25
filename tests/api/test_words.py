@@ -304,3 +304,47 @@ async def test_an_impossible_word_id_is_422(client, method, word_id):
     kwargs = {"json": {"defs": ["x"]}} if method == "patch" else {}
     response = await getattr(client, method)(f"/words/{word_id}", **kwargs)
     assert response.status_code == 422
+
+
+# PostgreSQL can't store U+0000, so requests drop it (without that, these were 500s).
+NEW_WORD = {"uuid": "uuid-nul", "name": "casa", "language": "es", "fl": "noun", "defs": ["house"]}
+
+
+async def test_nul_characters_are_removed_from_a_saved_word(client):
+    payload = NEW_WORD | {
+        "uuid": "uuid\x00-nul",
+        "name": "ca\x00sa",
+        "stems": ["\x00casas"],
+        "defs": ["hou\x00se"],
+        "examples": [{"text": "mi\x00 casa", "translation": "\x00"}],
+        "notes": "\x00\x00",
+    }
+
+    response = await client.post("/words/save", json=payload)
+
+    assert response.status_code == 201, response.text
+    word = response.json()
+    assert (word["uuid"], word["name"], word["stems"], word["defs"]) == ("uuid-nul", "casa", ["casas"], ["house"])
+    # Blank once the NULs are gone: no translation and no notes, like an empty string.
+    assert word["examples"] == [{"text": "mi casa", "translation": None}]
+    assert word["notes"] is None
+
+
+async def test_nul_characters_are_removed_from_an_edit(client):
+    word = await save_word(client, "casa")
+
+    response = await client.patch(f"/words/{word['id']}", json={"defs": ["ho\x00me"], "etymology": "Lat\x00in"})
+
+    assert response.status_code == 200, response.text
+    assert (response.json()["defs"], response.json()["etymology"]) == (["home"], "Latin")
+
+
+async def test_searches_ignore_nul_characters(client):
+    await save_word(client, "casa")
+
+    search = await client.post("/words/search", json={"query": "ga\x00to", "language": "es"})
+    vocabulary = await client.get("/words/vocabulary", params={"language": "es", "query": "ca\x00s"})
+
+    assert search.status_code == 200, search.text
+    assert search.json()["words"], "the mock dictionary has gato"
+    assert [item["name"] for item in vocabulary.json()["items"]] == ["casa"]

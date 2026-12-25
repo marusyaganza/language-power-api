@@ -139,6 +139,7 @@ async def test_every_route_but_the_public_ones_needs_a_session(make_client, monk
     monkeypatch.setattr(settings, "audio_engines", ["google"])
     monkeypatch.setattr(settings, "image_search_providers", ["pixabay"])
     monkeypatch.setattr(settings, "example_generators", ["cloudflare"])
+    monkeypatch.setattr(settings, "texts_enabled", True)
     routes = set(api_routes(app.routes))
     # Also proves the walk above found the routers' routes.
     assert PUBLIC_ROUTES <= routes

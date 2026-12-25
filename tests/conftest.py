@@ -43,6 +43,8 @@ os.environ.update(
         "EXAMPLE_GENERATORS": "[]",
         "CLOUDFLARE_ACCOUNT_ID": "",
         "CLOUDFLARE_API_TOKEN": "",
+        # Texts off, even if `.env` turns them on; tests that need them set it.
+        "TEXTS_ENABLED": "false",
     }
 )
 
