@@ -52,7 +52,7 @@ The spaced repetition is a simplified scheduler inspired by Anki's learning step
 
 ![Architecture diagram: a React client calls the FastAPI app over HTTPS with a session cookie; the app stores auth and game sessions in Redis, users, words and learning progress in PostgreSQL, and looks words up in the Merriam-Webster Dictionary API, which tests and local development replace with made-up entries in the same format.](docs/architecture.png)
 
-`words` and `games` are split into three layers, and the other modules use the ones they need:
+`words`, `games` and `texts` are split into three layers, and the other modules use the ones they need:
 
 - **Routers** handle HTTP only: they read the request, pass the logged-in user to a service, and map the service's errors to status codes.
 - **Services** hold the rules, raise domain errors that know nothing about HTTP, and own the transaction: each write ends in a single commit.
@@ -98,6 +98,7 @@ Some rules hold everywhere:
 | `games/` | Game sessions, answer grading, spaced repetition and per-user settings |
 | `audio/` | Audio generation (beta): one synthesizer per engine (Google Cloud Text-to-Speech) and a mock, the voices, and the `/audio` routes |
 | `images/` | Image search (beta): one search per source (Pixabay) and a mock, the 24-hour cache, a word's English meaning as the query, the download and WebP conversion, and the `/images` routes |
+| `texts/` | Texts to read and learn words from (private deployments only): the `texts` table and the `/texts` routes |
 | `examples/` | AI example sentences (beta): one generator per provider (Cloudflare Workers AI) and a mock, the prompt, the checks on the answer, and the `/examples` routes |
 | `dictionary/` | One provider per language (`en/`, `es/`, `ko/`), the shared Merriam-Webster code (`merriam_webster/`), and the mock providers. `ko/` also holds the Korean tables and their import script ([ko/README.md](dictionary/ko/README.md)). [dictionary/README.md](dictionary/README.md) lists the steps for adding a language |
 | `dictionary/fixtures/` | Made-up entries in each source's format, with sample audio and pictures, for tests and local development ([fixtures/README.md](dictionary/fixtures/README.md)) |
@@ -222,6 +223,7 @@ Every new pull request also gets an AI review: Claude (through [Claude Code GitH
   | `/audio` | Generating a word's audio and listing voices (beta; answers 404 unless `AUDIO_ENGINES` is set) |
   | `/images` | Searching for a word's image and suggesting what to search (beta; answers 404 unless `IMAGE_SEARCH_PROVIDERS` is set) |
   | `/examples` | Asking AI for an example sentence, and the examples left (beta; answers 404 unless `EXAMPLE_GENERATORS` is set) |
+  | `/texts` | Saving, listing, editing and deleting texts to read and learn words from (private deployments only; answers 404 unless `TEXTS_ENABLED` is on) |
 
 - **Errors:** services raise domain errors, and each router maps them to a status code, for example 404 for a word that does not exist, 409 for a word already saved, and 503 when the dictionary is unavailable. Request validation errors are 422.
 

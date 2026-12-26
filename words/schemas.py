@@ -6,6 +6,7 @@ from pydantic import AfterValidator, BaseModel, BeforeValidator, Field, field_va
 from core.enabled_language import EnabledLanguage
 from core.image_source import ImageSource
 from core.language import Language
+from core.request_model import RequestModel
 from dictionary.entry import MAX_ETYMOLOGY_LENGTH, unique_definitions
 
 # Limits on what a client can store, in characters (or items, for lists). They
@@ -62,14 +63,14 @@ class ExampleItem(BaseModel):
     model_config = {"from_attributes": True}
 
 
-class ExampleIn(BaseModel):
+class ExampleIn(RequestModel):
     """An example sent by the client, for a new word or an edit."""
 
     text: str = Field(max_length=MAX_EXAMPLE_LENGTH)
     translation: OptionalStr = Field(default=None, max_length=MAX_EXAMPLE_LENGTH)
 
 
-class WordCreate(BaseModel):
+class WordCreate(RequestModel):
     uuid: str | None = Field(default=None, max_length=MAX_UUID_LENGTH)
     name: str = Field(max_length=MAX_NAME_LENGTH)
     language: EnabledLanguage
@@ -146,7 +147,7 @@ class ImagePick(BaseModel):
     id: str = Field(max_length=MAX_IMAGE_ID_LENGTH, pattern=r"^[A-Za-z0-9_-]+$")
 
 
-class WordUpdate(BaseModel):
+class WordUpdate(RequestModel):
     defs: list[Definition] | None = Field(default=None, min_length=1, max_length=MAX_DEFINITIONS)
     examples: list[ExampleIn] | None = Field(default=None, max_length=MAX_EXAMPLES)
     audio_url: OptionalUrl = Field(default=None, max_length=MAX_URL_LENGTH)
@@ -184,7 +185,7 @@ class WordUpdate(BaseModel):
         return self
 
 
-class WordSearchRequest(BaseModel):
+class WordSearchRequest(RequestModel):
     query: str = Field(max_length=MAX_QUERY_LENGTH)
     language: EnabledLanguage
 

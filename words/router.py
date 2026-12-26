@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from auth.dependencies import get_current_user
 from core.database import get_db
 from core.enabled_language import EnabledLanguage
+from core.request_model import NoNulStr
 from core.row_id import RowIdPath
 from words import service
 from words.schemas import (
@@ -121,7 +122,7 @@ async def create_word(
 @router.get("/vocabulary", response_model=VocabularyPage)
 async def list_vocabulary(
     language: EnabledLanguage,
-    query: str | None = Query(default=None, max_length=MAX_QUERY_LENGTH),
+    query: NoNulStr | None = Query(default=None, max_length=MAX_QUERY_LENGTH),
     page: int = Query(default=1, ge=1),
     sort_by: VocabularySortBy = Query(default=VocabularySortBy.created_at),
     sort_order: SortOrder | None = Query(default=None),
