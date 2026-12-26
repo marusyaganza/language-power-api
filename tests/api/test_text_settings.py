@@ -41,6 +41,17 @@ def test_a_private_deployment_starts_with_texts(monkeypatch):
     assert settings_from(env, monkeypatch).texts_enabled is True
 
 
+def test_the_personal_deployment_starts_with_texts_on_as_it_is(monkeypatch):
+    """With its other features' secrets, as Cloud Run passes them."""
+    env = yaml.safe_load((DEPLOY / "personal.env.yaml").read_text(encoding="utf-8")) | {
+        "PIXABAY_API_KEY": "from-secret-manager",
+        "CLOUDFLARE_ACCOUNT_ID": "from-secret-manager",
+        "CLOUDFLARE_API_TOKEN": "from-secret-manager",
+    }
+
+    assert settings_from(env, monkeypatch).texts_enabled is True
+
+
 def test_mocks_start_with_texts_and_open_signup(monkeypatch):
     env = {"USE_MOCKS": "true", "SIGNUP_ENABLED": "true", "TEXTS_ENABLED": "true"}
 
