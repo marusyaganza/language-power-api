@@ -177,6 +177,28 @@ async def test_other_users_words_are_invisible(client, make_client):
 # --------------------------------------------------------------------------- #
 
 
+async def test_word_names_are_the_users_own_in_that_language_each_once(client, make_client):
+    await save_word(client, "gato")
+    await save_word(client, "banco", uuid="banco-1")
+    await save_word(client, "banco", uuid="banco-2")  # homographs: two entries, one name
+    await save_word(client, "a la larga")
+    await save_word(client, "cat", language="en")
+    other = make_client()
+    await signup(other)
+    await save_word(other, "perro")
+
+    response = await client.get("/words/names", params={"language": "es"})
+    assert response.status_code == 200
+    assert response.json() == ["a la larga", "banco", "gato"]
+    assert (await other.get("/words/names", params={"language": "es"})).json() == ["perro"]
+    assert (await client.get("/words/names", params={"language": "ko"})).json() == []
+
+
+async def test_word_names_need_a_session_and_a_language(client, make_client):
+    assert (await make_client().get("/words/names", params={"language": "es"})).status_code == 401
+    assert (await client.get("/words/names")).status_code == 422
+
+
 async def test_vocabulary_search_sort_and_pages(client):
     names = [f"palabra{i:02}" for i in range(11)] + ["casa"]
     for name in names:

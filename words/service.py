@@ -583,6 +583,11 @@ async def delete_word(db: AsyncSession, user_id: int, word_id: int) -> None:
 # --------------------------------------------------------------------------- #
 
 
+async def get_word_names(db: AsyncSession, user_id: int, language: str) -> list[str]:
+    """The names of the user's words in `language`, each once: for marking saved words in a text."""
+    return await repository.get_word_names(db, user_id, language)
+
+
 async def get_vocabulary_page(
     db: AsyncSession,
     user_id: int,
