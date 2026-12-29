@@ -62,7 +62,12 @@ def test_the_demo_refuses_to_start_with_audio_on(monkeypatch):
 
 
 def test_the_demo_starts_as_it_is(monkeypatch):
-    assert settings_from(deploy_env("demo.env.yaml"), monkeypatch).audio_engines == []
+    """With its Cloudflare secrets, as Cloud Run passes them: AI examples are on there."""
+    env = deploy_env("demo.env.yaml") | {
+        "CLOUDFLARE_ACCOUNT_ID": "from-secret-manager",
+        "CLOUDFLARE_API_TOKEN": "from-secret-manager",
+    }
+    assert settings_from(env, monkeypatch).audio_engines == []
 
 
 def test_the_personal_deployment_can_turn_audio_on(monkeypatch):

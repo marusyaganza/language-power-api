@@ -23,7 +23,7 @@ SETTINGS_ENV = (
     "SIGNUP_ENABLED",
     "USE_MOCKS",
 )
-# Its other secrets, as Cloud Run passes them from Secret Manager: AI examples are on there too.
+# Secrets both deployments get from Secret Manager, as Cloud Run passes them: AI examples are on in both.
 CLOUDFLARE_SECRETS = {"CLOUDFLARE_ACCOUNT_ID": "from-secret-manager", "CLOUDFLARE_API_TOKEN": "from-secret-manager"}
 PIXABAY_ON = {"IMAGE_SEARCH_PROVIDERS": '["pixabay"]', "PIXABAY_API_KEY": "some-key", "MEDIA_BUCKET": "some-bucket"}
 
@@ -101,12 +101,13 @@ def test_the_deploy_workflow_passes_the_pixabay_secret_to_personal_only():
     """--set-secrets replaces every secret on each deploy: one left out would stop personal from starting."""
     workflow = WORKFLOW.read_text(encoding="utf-8")
 
-    assert 'personal) SECRETS="$SECRETS PIXABAY_API_KEY CLOUDFLARE_ACCOUNT_ID CLOUDFLARE_API_TOKEN" ;;' in workflow
+    assert 'personal) SECRETS="$SECRETS PIXABAY_API_KEY" ;;' in workflow
     assert workflow.count("PIXABAY_API_KEY") == 1
 
 
 def test_the_demo_still_starts_with_image_search_off(monkeypatch):
-    assert settings_from(deploy_env("demo.env.yaml"), monkeypatch).image_search_providers == []
+    env = deploy_env("demo.env.yaml") | CLOUDFLARE_SECRETS
+    assert settings_from(env, monkeypatch).image_search_providers == []
 
 
 def test_real_image_search_needs_a_bucket(monkeypatch):

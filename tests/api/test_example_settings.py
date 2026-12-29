@@ -23,6 +23,7 @@ PRIVATE = {"USE_MOCKS": "false", "SIGNUP_ENABLED": "false"}
 SETTINGS_ENV = (
     *CLOUDFLARE_ON,
     *LIMITS,
+    "EXAMPLE_REQUESTS_PER_MINUTE",
     "AUDIO_ENGINES",
     "IMAGE_SEARCH_PROVIDERS",
     "PIXABAY_API_KEY",
@@ -136,14 +137,31 @@ def test_the_personal_deployment_wont_start_without_its_cloudflare_secrets(monke
         settings_from(personal_env(), monkeypatch)
 
 
-def test_the_deploy_workflow_passes_the_cloudflare_secrets_to_personal_only():
-    """--set-secrets fails for a secret missing from the target's project: the demo has no token yet."""
+def test_the_deploy_workflow_passes_the_cloudflare_secrets_to_both_deployments():
+    """--set-secrets replaces every secret on each deploy: one left out would stop a deployment from starting."""
     workflow = WORKFLOW.read_text(encoding="utf-8")
+    shared = next(line for line in workflow.splitlines() if line.strip().startswith('SECRETS="DATABASE_URL'))
 
-    assert 'personal) SECRETS="$SECRETS PIXABAY_API_KEY CLOUDFLARE_ACCOUNT_ID CLOUDFLARE_API_TOKEN" ;;' in workflow
+    assert {"CLOUDFLARE_ACCOUNT_ID", "CLOUDFLARE_API_TOKEN"} <= set(shared.strip()[len('SECRETS="') : -1].split())
     assert workflow.count("CLOUDFLARE_API_TOKEN") == 1
 
 
-def test_the_demo_still_starts_with_examples_off(monkeypatch):
+def test_the_demo_starts_with_examples_on_and_its_limits(monkeypatch):
+    """With its Cloudflare secrets, as Cloud Run passes them."""
+    env = yaml.safe_load((DEPLOY / "demo.env.yaml").read_text(encoding="utf-8")) | {
+        "CLOUDFLARE_ACCOUNT_ID": "from-secret-manager",
+        "CLOUDFLARE_API_TOKEN": "from-secret-manager",
+    }
+
+    built = settings_from(env, monkeypatch)
+
+    assert built.example_generators == ["cloudflare"]
+    limits = (built.examples_per_language, built.daily_examples_per_language, built.example_requests_per_minute)
+    assert limits == (10, 250, 5)
+
+
+def test_the_demo_wont_start_without_its_cloudflare_secrets(monkeypatch):
     env = yaml.safe_load((DEPLOY / "demo.env.yaml").read_text(encoding="utf-8"))
-    assert settings_from(env, monkeypatch).example_generators == []
+
+    with pytest.raises(ValidationError, match="CLOUDFLARE"):
+        settings_from(env, monkeypatch)
