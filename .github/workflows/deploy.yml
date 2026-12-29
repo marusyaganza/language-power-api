@@ -93,12 +93,11 @@ jobs:
           # Secret Manager secrets of the target's project, each exposed as the
           # env var of the same name. --set-secrets replaces the whole set, so
           # a secret left out here is removed from the new revision.
-          SECRETS="DATABASE_URL REDIS_URL ENGLISH_API_KEY SPANISH_API_KEY PROXY_SIGNATURE_SECRET"
+          # AI examples are on both: one Cloudflare account, a token for each.
+          SECRETS="DATABASE_URL REDIS_URL ENGLISH_API_KEY SPANISH_API_KEY PROXY_SIGNATURE_SECRET CLOUDFLARE_ACCOUNT_ID CLOUDFLARE_API_TOKEN"
           case "$TARGET" in
             demo) SECRETS="$SECRETS SENTRY_DSN" ;;  # only the demo reports to Sentry
-            # Image search is private-only. AI examples are on personal only
-            # while they're tried out; the demo has no Cloudflare token yet.
-            personal) SECRETS="$SECRETS PIXABAY_API_KEY CLOUDFLARE_ACCOUNT_ID CLOUDFLARE_API_TOKEN" ;;
+            personal) SECRETS="$SECRETS PIXABAY_API_KEY" ;;  # image search is private-only
           esac
           SET_SECRETS=""
           for name in $SECRETS; do

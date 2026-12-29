@@ -16,7 +16,7 @@ Third version of the Language Power application: a vocabulary trainer for Englis
 
 - In active development
 - Deployed privately for my own daily use, with signup closed
-- In beta: Korean, on both deployments; audio generation and image search, which are still experimental, on the private deployment only; AI example sentences, on the private deployment for now
+- In beta: Korean and AI example sentences, on both deployments; audio generation and image search, which are still experimental, on the private deployment only
 - Public demo: [language-power.netlify.app](https://language-power.netlify.app/); see [Demo](#demo)
 - Not a public production service
 
@@ -25,10 +25,11 @@ Third version of the Language Power application: a vocabulary trainer for Englis
 The demo is a separate deployment of the same code, open to anyone who signs up. It looks words up in the live Merriam-Webster API, under limits that keep it within the API's free plan (at most 1,000 queries a day per dictionary) and keep strangers' data short-lived:
 
 - 10 dictionary searches per language for each account, and a daily cap for everyone together
+- 10 AI example sentences (beta) per language for each account, at most 5 a minute, and a daily cap for everyone together
 - accounts, with everything in them, are deleted after 24 hours
 - up to 50 new accounts a day, and 100 saved words per account
 
-The app shows how many searches are left, and explains the limits when one is reached. Saved words and games keep working after the searches are used up. The demo has English, Spanish and Korean (beta); Korean searches count against the same limits.
+The app shows how many searches and AI examples are left, and explains the limits when one is reached. AI examples are in beta: the model can write an odd or wrong sentence, so each one lands in the form to check and edit before saving. Saved words and games keep working after the searches are used up. The demo has English, Spanish and Korean (beta); Korean searches count against the same limits.
 
 - App: [language-power.netlify.app](https://language-power.netlify.app/). Sign up with any email address; it's never contacted.
 - API documentation: [language-power.netlify.app/api/docs](https://language-power.netlify.app/api/docs). "Try it out" works with the session of the app open in the same browser.
