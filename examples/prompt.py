@@ -16,6 +16,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 from core.language import Language
+from examples.answers import in_its_script, json_object
 
 PROMPT_VERSION = 1
 MAX_INPUT_LENGTH = 300  # the definition and each earlier example are cut to this
@@ -36,13 +37,11 @@ another situation, with other people, places and things than in any of them.
 Answer with only a JSON object, without Markdown:
 {"text": "<the sentence>", "translation": "<its English translation, or null if the language is English>"}"""
 
-_HANGUL = re.compile(r"[가-힣]")
 # Hangul syllables are numbered by first consonant, then vowel, then final consonant.
 _FIRST_SYLLABLE = 0xAC00
 _SYLLABLES = 11172
 _PER_VOWEL = 28  # final consonants (or none)
 _PER_INITIAL = 21 * _PER_VOWEL
-_LATIN = re.compile(r"[a-zA-ZÀ-ÿ]")
 
 
 @dataclass(frozen=True)
@@ -82,14 +81,8 @@ def read_answer(content: str, request: ExampleRequest, stems: Sequence[str]) -> 
     script, that uses the word; for Spanish and Korean an English translation
     too. A translation of an English sentence is dropped: models add one.
     """
-    found = re.search(r"\{.*\}", content, re.DOTALL)
-    if found is None:
-        return None
-    try:
-        data = json.loads(found.group())
-    except ValueError:
-        return None
-    if not isinstance(data, dict):
+    data = json_object(content)
+    if data is None:
         return None
     text, translation = data.get("text"), data.get("translation")
     if not isinstance(text, str) or not isinstance(translation, str | None):
@@ -105,17 +98,6 @@ def read_answer(content: str, request: ExampleRequest, stems: Sequence[str]) -> 
     if not in_its_script(text, request.language) or not uses_word(text, request.name, stems, request.language):
         return None
     return text, translation
-
-
-def in_its_script(text: str, language: Language) -> bool:
-    """Korean sentences have Hangul; English and Spanish ones have Latin letters and no Hangul.
-
-    Catches answers in the wrong language, such as an English sentence with a
-    Korean "translation".
-    """
-    if language == Language.KO:
-        return bool(_HANGUL.search(text))
-    return bool(_LATIN.search(text)) and not _HANGUL.search(text)
 
 
 def uses_word(text: str, name: str, stems: Sequence[str], language: Language) -> bool:

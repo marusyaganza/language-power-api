@@ -112,7 +112,8 @@ async def auth_config(db: AsyncSession = Depends(get_db)):
     audio; empty where audio generation is off. `image_search` is whether a
     word's image can be searched for. `example_generation` is whether AI can
     write example sentences, and `examples_per_language` the demo's limit on
-    them; null where there is none. `texts` is whether the texts page is on.
+    them; null where there is none. `texts` is whether the texts page is on,
+    and `texts_ai` whether its AI help is too (a word form filled from a phrase).
     """
     return {
         "signup_enabled": service.signups_open(),
@@ -126,6 +127,7 @@ async def auth_config(db: AsyncSession = Depends(get_db)):
         "example_generation": bool(settings.example_generators),
         "examples_per_language": settings.examples_per_language,
         "texts": settings.texts_enabled,
+        "texts_ai": settings.texts_enabled and bool(settings.example_generators),
     }
 
 
