@@ -98,8 +98,8 @@ Some rules hold everywhere:
 | `games/` | Game sessions, answer grading, spaced repetition and per-user settings |
 | `audio/` | Audio generation (beta): one synthesizer per engine (Google Cloud Text-to-Speech) and a mock, the voices, and the `/audio` routes |
 | `images/` | Image search (beta): one search per source (Pixabay) and a mock, the 24-hour cache, a word's English meaning as the query, the download and WebP conversion, and the `/images` routes |
-| `texts/` | Texts to read and learn words from (private deployments only): the `texts` table and the `/texts` routes |
-| `examples/` | AI example sentences (beta): one generator per provider (Cloudflare Workers AI) and a mock, the prompt, the checks on the answer, and the `/examples` routes |
+| `texts/` | Texts to read and learn words from (private deployments only): the `texts` table and the `/texts` routes, with a word form filled by AI from a phrase in a text |
+| `examples/` | AI example sentences (beta) and word forms filled from a text: one generator per provider (Cloudflare Workers AI) and a mock, the prompts, the checks on the answers and the errors shared by every AI route, and the `/examples` routes |
 | `dictionary/` | One provider per language (`en/`, `es/`, `ko/`), the shared Merriam-Webster code (`merriam_webster/`), and the mock providers. `ko/` also holds the Korean tables and their import script ([ko/README.md](dictionary/ko/README.md)). [dictionary/README.md](dictionary/README.md) lists the steps for adding a language |
 | `dictionary/fixtures/` | Made-up entries in each source's format, with sample audio and pictures, for tests and local development ([fixtures/README.md](dictionary/fixtures/README.md)) |
 | `alembic/` | Database migrations |
@@ -223,7 +223,7 @@ Every new pull request also gets an AI review: Claude (through [Claude Code GitH
   | `/audio` | Generating a word's audio and listing voices (beta; answers 404 unless `AUDIO_ENGINES` is set) |
   | `/images` | Searching for a word's image and suggesting what to search (beta; answers 404 unless `IMAGE_SEARCH_PROVIDERS` is set) |
   | `/examples` | Asking AI for an example sentence, and the examples left (beta; answers 404 unless `EXAMPLE_GENERATORS` is set) |
-  | `/texts` | Saving, listing, editing and deleting texts to read and learn words from (private deployments only; answers 404 unless `TEXTS_ENABLED` is on) |
+  | `/texts` | Saving, listing, editing and deleting texts to read and learn words from, and `POST /texts/word-form`: a word form filled by AI from a phrase and its sentence, to check before saving (private deployments only; answers 404 unless `TEXTS_ENABLED` is on, and the word form unless `EXAMPLE_GENERATORS` is set too) |
 
 - **Errors:** services raise domain errors, and each router maps them to a status code, for example 404 for a word that does not exist, 409 for a word already saved, and 503 when the dictionary is unavailable. Request validation errors are 422.
 

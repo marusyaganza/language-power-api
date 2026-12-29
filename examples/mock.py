@@ -7,6 +7,10 @@ retry and the checks on the answer are the real ones.
 The sentence names the word and how many examples it already has, so each
 click gives another one. Words in `REFUSED` get an answer without JSON, as a
 model refusing would give (the route then says it couldn't write one).
+
+A word form comes from `WORD_FORMS` for the selections in it, and is made up
+from the selection for others, so any text works in local development. With a
+rejected definition, the definition says so. `UNFILLABLE` gets a refusal.
 """
 
 import json
@@ -14,6 +18,30 @@ import json
 from examples.cloudflare import CloudflareExampleGenerator
 
 REFUSED = frozenset({"unwritable", "인쇄불가"})
+
+UNFILLABLE = "unfillable"
+
+WORD_FORMS = {
+    "beat the case": {
+        "name": "beat the case",
+        "fl": "idiom",
+        "definition": "to be found not guilty, or have a charge dropped (slang)",
+        "translation": None,
+    },
+    "día de perros": {
+        "name": "día de perros",
+        "fl": "idiom",
+        "definition": "a miserable day, with awful weather or bad luck (informal)",
+        "translation": "What a lousy day.",
+    },
+    "진땀을 뺐어요": {
+        "name": "진땀을 빼다",
+        "fl": "idiom",
+        "definition": "to have a very hard time with something, to sweat it",
+        "translation": "I really sweated over it.",
+    },
+    "ole": {"name": "ole", "fl": "adjective", "definition": "old (informal)", "translation": None},
+}
 
 SENTENCES = {
     "English": ("This is example {n} for {word}.", None),
@@ -30,7 +58,9 @@ class MockCloudflareExampleGenerator(CloudflareExampleGenerator):
     async def _request(self, body: dict) -> dict:
         self.requests.append(body)
         entry = json.loads(body["messages"][-1]["content"])
-        if entry["word"] in REFUSED:
+        if "selection" in entry:
+            content = _word_form(entry)
+        elif entry["word"] in REFUSED:
             content = "I can't help with that."
         else:
             text, translation = SENTENCES[entry["language"]]
@@ -39,3 +69,18 @@ class MockCloudflareExampleGenerator(CloudflareExampleGenerator):
             answer = {"text": text.format(**fill), "translation": translation and translation.format(**fill)}
             content = json.dumps(answer, ensure_ascii=False)
         return {"choices": [{"message": {"role": "assistant", "content": content}, "finish_reason": "stop"}]}
+
+
+def _word_form(entry: dict) -> str:
+    selection = entry["selection"]
+    if selection == UNFILLABLE:
+        return "I can't help with that."
+    form = WORD_FORMS.get(selection) or {
+        "name": selection,
+        "fl": "phrase" if " " in selection else "other",
+        "definition": "what it means in this sentence (mock)",  # no selection: Korean would fail the check
+        "translation": None if entry["language"] == "English" else "The sentence in English (mock).",
+    }
+    if "rejected_definition" in entry:
+        form = {**form, "definition": "another meaning in this sentence (mock)"}
+    return json.dumps(form, ensure_ascii=False)

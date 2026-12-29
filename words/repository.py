@@ -133,6 +133,14 @@ async def get_words_by_ids(db: AsyncSession, user_id: int, word_ids: list[int]) 
     return list(result.all())
 
 
+async def get_word_names(db: AsyncSession, user_id: int, language: str) -> list[str]:
+    """The distinct names of the user's words in `language`, sorted."""
+    result = await db.scalars(
+        select(Word.name).where(Word.user_id == user_id, Word.language == language).distinct().order_by(Word.name)
+    )
+    return list(result.all())
+
+
 async def count_words(db: AsyncSession, user_id: int) -> int:
     """How many words the user has saved, in all languages."""
     return await db.scalar(select(func.count()).select_from(Word).where(Word.user_id == user_id)) or 0

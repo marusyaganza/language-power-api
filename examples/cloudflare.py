@@ -24,7 +24,7 @@ from examples.base import (
 logger = logging.getLogger(__name__)
 
 MODEL = "@cf/google/gemma-4-26b-a4b-it"
-MAX_TOKENS = 150
+MAX_TOKENS = 150  # for example sentences; other features pass their own
 TEMPERATURE = 0.8
 REQUEST_TIMEOUT_SECONDS = 10
 API_URL = "https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/v1/chat/completions"
@@ -37,13 +37,15 @@ class CloudflareExampleGenerator(ExampleGenerator):
         self._account_id = account_id
         self._api_token = api_token
 
-    async def _complete(self, messages: list[dict]) -> str:
+    async def _complete(
+        self, messages: list[dict], *, max_tokens: int | None = None, temperature: float | None = None
+    ) -> str:
         data = await self._request(
             {
                 "model": MODEL,
                 "messages": messages,
-                "max_tokens": MAX_TOKENS,
-                "temperature": TEMPERATURE,
+                "max_tokens": max_tokens or MAX_TOKENS,
+                "temperature": TEMPERATURE if temperature is None else temperature,
                 "chat_template_kwargs": {"enable_thinking": False},
             }
         )

@@ -145,6 +145,19 @@ async def list_vocabulary(
         )
 
 
+@router.get("/names", response_model=list[str])
+async def list_word_names(
+    language: EnabledLanguage,
+    db: AsyncSession = Depends(get_db),
+    current_user=Depends(get_current_user),
+):
+    """The names of the user's saved words in a language, each once, sorted.
+
+    For marking the words of a text that are already saved.
+    """
+    return await service.get_word_names(db, current_user.id, language)
+
+
 @router.patch("/{word_id}", response_model=WordOut)
 async def edit_word(
     word_id: RowIdPath,

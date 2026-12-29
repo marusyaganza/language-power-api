@@ -190,3 +190,62 @@ async def test_the_mock_writes_a_new_sentence_for_each_click():
 async def test_the_mock_refuses_its_refused_words():
     with pytest.raises(ExampleRefusedError):
         await generate(MockCloudflareExampleGenerator(), name="unwritable", language=Language.EN)
+
+
+# --------------------------------------------------------------------------- #
+# Word forms
+# --------------------------------------------------------------------------- #
+
+FORM = {"name": "beat the case", "fl": "idiom", "definition": "to be found not guilty (slang)", "translation": None}
+
+
+async def fill(generator=None, selection="beat the case", **kwargs):
+    args = {"language": Language.EN, "selection": selection, "sentence": f"Pete {selection}, he pleaded insane"}
+    return await (generator or cloudflare()).word_form(**(args | kwargs))
+
+
+async def test_a_word_form_is_asked_for_with_its_own_length_and_temperature(serve):
+    requests = serve(completion(json.dumps(FORM)))
+
+    form = await fill()
+
+    assert (form.name, form.fl, form.definition, form.translation) == tuple(FORM.values())
+    body = json.loads(requests[0].content)
+    assert (body["model"], body["max_tokens"], body["temperature"]) == (MODEL, 200, 0.2)
+    assert body["chat_template_kwargs"] == {"enable_thinking": False}
+
+
+async def test_a_word_form_in_a_fence_after_a_timeout(serve):
+    requests = serve(timeout, completion(f"```json\n{json.dumps(FORM)}\n```"))
+
+    assert (await fill()).name == "beat the case"
+    assert len(requests) == 2
+
+
+@pytest.mark.parametrize(
+    "content",
+    ["I can't help with that.", json.dumps(FORM | {"definition": ""})],
+    ids=["no JSON", "no definition"],
+)
+async def test_a_word_form_without_a_usable_answer_is_refused(serve, content):
+    serve(completion(content))
+    with pytest.raises(ExampleRefusedError):
+        await fill()
+
+
+async def test_a_word_form_cut_off_is_refused(serve):
+    serve(completion('{"name": "beat the case", "fl": "idi', finish_reason="length"))
+    with pytest.raises(ExampleRefusedError):
+        await fill()
+
+
+async def test_the_mock_fills_forms_from_its_table_and_makes_up_the_rest():
+    mock = MockCloudflareExampleGenerator()
+
+    assert (await fill(mock)).definition == "to be found not guilty, or have a charge dropped (slang)"
+    korean = await fill(mock, language=Language.KO, selection="눈치를 봤어", sentence="계속 눈치를 봤어.")
+    assert (korean.name, korean.fl, korean.translation) == ("눈치를 봤어", "phrase", "The sentence in English (mock).")
+    redo = await fill(mock, rejected_definition=FORM["definition"])
+    assert redo.definition != FORM["definition"]
+    with pytest.raises(ExampleRefusedError):
+        await fill(mock, selection="unfillable")
