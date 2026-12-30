@@ -114,6 +114,7 @@ async def auth_config(db: AsyncSession = Depends(get_db)):
     write example sentences, and `examples_per_language` the demo's limit on
     them; null where there is none. `texts` is whether the texts page is on,
     and `texts_ai` whether its AI help is too (a word form filled from a phrase).
+    `example_translation` is whether AI can translate an example into English.
     """
     return {
         "signup_enabled": service.signups_open(),
@@ -128,6 +129,7 @@ async def auth_config(db: AsyncSession = Depends(get_db)):
         "examples_per_language": settings.examples_per_language,
         "texts": settings.texts_enabled,
         "texts_ai": settings.texts_enabled and bool(settings.example_generators),
+        "example_translation": settings.example_translation and bool(settings.example_generators),
     }
 
 

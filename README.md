@@ -100,7 +100,7 @@ Some rules hold everywhere:
 | `audio/` | Audio generation (beta): one synthesizer per engine (Google Cloud Text-to-Speech) and a mock, the voices, and the `/audio` routes |
 | `images/` | Image search (beta): one search per source (Pixabay) and a mock, the 24-hour cache, a word's English meaning as the query, the download and WebP conversion, and the `/images` routes |
 | `texts/` | Texts to read and learn words from (private deployments only): the `texts` table and the `/texts` routes, with a word form filled by AI from a phrase in a text |
-| `examples/` | AI example sentences (beta) and word forms filled from a text: one generator per provider (Cloudflare Workers AI) and a mock, the prompts, the checks on the answers and the errors shared by every AI route, and the `/examples` routes |
+| `examples/` | AI example sentences (beta), word forms filled from a text and translations of examples: one generator per provider (Cloudflare Workers AI) and a mock, the prompts, the checks on the answers and the errors shared by every AI route, and the `/examples` routes |
 | `dictionary/` | One provider per language (`en/`, `es/`, `ko/`), the shared Merriam-Webster code (`merriam_webster/`), and the mock providers. `ko/` also holds the Korean tables and their import script ([ko/README.md](dictionary/ko/README.md)). [dictionary/README.md](dictionary/README.md) lists the steps for adding a language |
 | `dictionary/fixtures/` | Made-up entries in each source's format, with sample audio and pictures, for tests and local development ([fixtures/README.md](dictionary/fixtures/README.md)) |
 | `alembic/` | Database migrations |

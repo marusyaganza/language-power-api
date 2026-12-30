@@ -1,18 +1,19 @@
 """How the AI translates an example sentence into English, and the check on what it gives.
 
 Shared by every AI feature that translates an example: the word form filled
-from a text (`examples.word_form_prompt`) and, later, the translate button
-(the notes' example-translation plan). A fix here improves both.
+from a text (`examples.word_form_prompt`) and the translate button
+(`examples.translation_prompt`). A fix here improves both.
 """
 
 from core.language import Language
 from examples.answers import in_its_script
 from words.schemas import MAX_EXAMPLE_LENGTH
 
-# Part of a system prompt: the sentence to translate and the word's definition are in it.
+# Part of a system prompt with the sentence to translate. Each prompt adds how to
+# translate the word being learned: in the sense of the definition the model
+# wrote (word form), or of the dictionary's (translate button).
 TRANSLATION_RULES = (
-    "Translate the sentence into natural English. Keep its meaning and tone, add nothing and leave nothing out, "
-    "and translate the selected words in the sense of your definition: the translation must agree with it. "
+    "Translate the sentence into natural English. Keep its meaning and tone, add nothing and leave nothing out. "
     "Keep swearing and slang as strong as they are."
 )
 

@@ -22,7 +22,7 @@ from examples.prompt import LANGUAGE_NAMES
 from examples.translation import TRANSLATION_RULES, clean_translation
 from words.schemas import MAX_NAME_LENGTH
 
-PROMPT_VERSION = 1
+PROMPT_VERSION = 2
 MAX_TOKENS = 200
 TEMPERATURE = 0.2  # the same phrase in the same sentence should get about the same answer
 MAX_DEFINITION_LENGTH = 300  # shorter than a saved definition may be: the prompt asks for 25 words
@@ -96,6 +96,7 @@ meaning, not the others. If it's slang, informal, vulgar, regional or old-fashio
 word in brackets, e.g. "(slang)". If the user message has rejected_definition, the learner says that meaning \
 is wrong for this sentence: give a different one.
 - translation: for Spanish and Korean, the sentence's English translation. {TRANSLATION_RULES} \
+Translate the selected words in the sense of your definition: the translation must agree with it. \
 For English, null.
 
 If the selection isn't a real word or phrase in that language, still give your best answer."""
