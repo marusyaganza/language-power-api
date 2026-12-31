@@ -26,6 +26,7 @@ from examples.base import (
     ExampleGeneratorTimeoutError,
     ExampleRefusedError,
 )
+from examples.failures import ai_errors
 from examples.generators import EXAMPLE_GENERATORS
 from examples.prompt import LANGUAGE_NAMES
 from settings import settings
@@ -152,6 +153,19 @@ async def generate(
             raise GeneratorTimeoutError("The AI didn't answer in time, try again") from exc
         raise GeneratorFailedError("The AI isn't available right now, try again later") from exc
     return Example(text=example.text, translation=example.translation, examples_left=counted.left if counted else None)
+
+
+async def translate(
+    *, name: str, language: Language, fl: str, definitions: Sequence[str], text: str, rejected: str | None
+) -> str:
+    """The English translation of an example of `name`, by the AI. Not limited: private deployments only.
+
+    Raises:
+        AINoAnswerError: the AI answered without a usable translation.
+        AIBusyError, AITimeoutError, AIFailedError: the AI didn't answer.
+    """
+    with ai_errors(f"Translation for language={language}", "Couldn't translate this example"):
+        return await generator().translate(name, language, fl, definitions, text, rejected)
 
 
 async def get_limits(db: AsyncSession, user_id: int) -> ExampleLimits:

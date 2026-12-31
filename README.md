@@ -161,7 +161,7 @@ Some rules hold everywhere:
 
    To try audio generation (beta), add `AUDIO_ENGINES=["google"]` to `.env`. In mock mode no Google account is needed: the edit form's "Generate audio" returns a short tone, and saved files go to a local `local-media/` folder that the API serves.
 
-   To try AI examples (beta), add `EXAMPLE_GENERATORS=["cloudflare"]`. In mock mode no Cloudflare account is needed: the sparkles button next to a definition writes a made-up sentence, and the word `unwritable` shows the error.
+   To try AI examples (beta), add `EXAMPLE_GENERATORS=["cloudflare"]`. In mock mode no Cloudflare account is needed: the sparkles button next to a definition writes a made-up sentence, and the word `unwritable` shows the error. With `EXAMPLE_TRANSLATION=true` too, an empty translation field of a Spanish or Korean example gets a translate button that gives a made-up translation.
 
 ### Database migrations
 
@@ -223,7 +223,7 @@ Every new pull request also gets an AI review: Claude (through [Claude Code GitH
   | `/users/me/game-settings` | Spaced-repetition settings and presets |
   | `/audio` | Generating a word's audio and listing voices (beta; answers 404 unless `AUDIO_ENGINES` is set) |
   | `/images` | Searching for a word's image and suggesting what to search (beta; answers 404 unless `IMAGE_SEARCH_PROVIDERS` is set) |
-  | `/examples` | Asking AI for an example sentence, and the examples left (beta; answers 404 unless `EXAMPLE_GENERATORS` is set) |
+  | `/examples` | Asking AI for an example sentence, and the examples left (beta; answers 404 unless `EXAMPLE_GENERATORS` is set), and `POST /examples/translate`: an example translated into English (private deployments only; answers 404 unless `EXAMPLE_TRANSLATION` is on too) |
   | `/texts` | Saving, listing, editing and deleting texts to read and learn words from, and `POST /texts/word-form`: a word form filled by AI from a phrase and its sentence, to check before saving (private deployments only; answers 404 unless `TEXTS_ENABLED` is on, and the word form unless `EXAMPLE_GENERATORS` is set too) |
 
 - **Errors:** services raise domain errors, and each router maps them to a status code, for example 404 for a word that does not exist, 409 for a word already saved, and 503 when the dictionary is unavailable. Request validation errors are 422.
