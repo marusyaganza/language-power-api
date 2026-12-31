@@ -57,10 +57,8 @@ def test_the_demo_refuses_to_start_with_it(monkeypatch):
         settings_from(deploy_env("demo") | {"EXAMPLE_TRANSLATION": "true"}, monkeypatch)
 
 
-def test_the_personal_deployment_starts_with_it(monkeypatch):
-    env = deploy_env("personal") | {"EXAMPLE_TRANSLATION": "true"}
-
-    assert settings_from(env, monkeypatch).example_translation is True
+def test_the_personal_deployment_starts_with_it_on_as_it_is(monkeypatch):
+    assert settings_from(deploy_env("personal"), monkeypatch).example_translation is True
 
 
 @pytest.mark.parametrize("use_mocks", ["true", "false"])
