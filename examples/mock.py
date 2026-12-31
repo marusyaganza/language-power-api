@@ -11,6 +11,10 @@ model refusing would give (the route then says it couldn't write one).
 A word form comes from `WORD_FORMS` for the selections in it, and is made up
 from the selection for others, so any text works in local development. With a
 rejected definition, the definition says so. `UNFILLABLE` gets a refusal.
+
+A translation comes from `TRANSLATIONS` for the examples in it, and is made up
+for others. With a rejected translation, the translation says so. Words in
+`REFUSED` get a refusal here too.
 """
 
 import json
@@ -43,6 +47,11 @@ WORD_FORMS = {
     "ole": {"name": "ole", "fl": "adjective", "definition": "old (informal)", "translation": None},
 }
 
+TRANSLATIONS = {
+    "Nos sentamos en un banco del parque.": "We sat on a park bench.",
+    "차 한잔 하실래요?": "Would you like a cup of tea?",
+}
+
 SENTENCES = {
     "English": ("This is example {n} for {word}.", None),
     "Spanish": ("Este es el ejemplo {n} de {word}.", "This is example {n} for {word}."),
@@ -62,6 +71,8 @@ class MockCloudflareExampleGenerator(CloudflareExampleGenerator):
             content = _word_form(entry)
         elif entry["word"] in REFUSED:
             content = "I can't help with that."
+        elif "definitions" in entry:
+            content = _translation(entry)
         else:
             text, translation = SENTENCES[entry["language"]]
             n = len(entry.get("existing_examples", [])) + 1
@@ -84,3 +95,10 @@ def _word_form(entry: dict) -> str:
     if "rejected_definition" in entry:
         form = {**form, "definition": "another meaning in this sentence (mock)"}
     return json.dumps(form, ensure_ascii=False)
+
+
+def _translation(entry: dict) -> str:
+    translation = TRANSLATIONS.get(entry["sentence"], "The example in English (mock).")
+    if "rejected_translation" in entry:
+        translation = "Another translation of the example (mock)."
+    return json.dumps({"translation": translation})

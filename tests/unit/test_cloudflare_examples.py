@@ -249,3 +249,57 @@ async def test_the_mock_fills_forms_from_its_table_and_makes_up_the_rest():
     assert redo.definition != FORM["definition"]
     with pytest.raises(ExampleRefusedError):
         await fill(mock, selection="unfillable")
+
+
+# --------------------------------------------------------------------------- #
+# Translating an example
+# --------------------------------------------------------------------------- #
+
+
+async def translate(generator=None, **kwargs):
+    args = {
+        "name": "banco",
+        "language": Language.ES,
+        "fl": "noun",
+        "definitions": ["bank", "bench"],
+        "text": "Nos sentamos en un banco del parque.",
+    }
+    return await (generator or cloudflare()).translate(**(args | kwargs))
+
+
+async def test_a_translation_is_asked_for_with_its_own_length_and_temperature(serve):
+    requests = serve(completion(json.dumps({"translation": "We sat on a park  bench."})))
+
+    assert await translate() == "We sat on a park bench."
+    body = json.loads(requests[0].content)
+    assert (body["model"], body["max_tokens"], body["temperature"]) == (MODEL, 200, 0.2)
+    assert json.loads(body["messages"][1]["content"])["definitions"] == ["bank", "bench"]
+
+
+async def test_a_translation_in_a_fence_after_a_timeout(serve):
+    requests = serve(timeout, completion('```json\n{"translation": "We sat on a park bench."}\n```'))
+
+    assert await translate() == "We sat on a park bench."
+    assert len(requests) == 2
+
+
+@pytest.mark.parametrize(
+    "content",
+    ["I can't help with that.", '{"translation": ""}', '{"translation": "공원 벤치에 앉았어요."}'],
+    ids=["no JSON", "empty", "not English"],
+)
+async def test_a_translation_without_a_usable_answer_is_refused(serve, content):
+    serve(completion(content))
+    with pytest.raises(ExampleRefusedError):
+        await translate()
+
+
+async def test_the_mock_translates_from_its_table_makes_up_the_rest_and_refuses_its_refused_words():
+    mock = MockCloudflareExampleGenerator()
+
+    assert await translate(mock) == "We sat on a park bench."
+    korean = await translate(mock, name="차", language=Language.KO, definitions=["car"], text="차가 막혀요.")
+    assert korean == "The example in English (mock)."
+    assert await translate(mock, rejected="We sat on a park bench.") == "Another translation of the example (mock)."
+    with pytest.raises(ExampleRefusedError):
+        await translate(mock, name="unwritable")

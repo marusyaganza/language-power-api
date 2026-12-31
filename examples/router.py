@@ -1,8 +1,9 @@
-"""HTTP interface for AI example sentences.
+"""HTTP interface for AI example sentences, and their translation.
 
 Handlers only translate between HTTP and `examples.service`. Every route
 answers 404 where example generation is off (`settings.example_generators`
-empty), before anything else is checked.
+empty), before anything else is checked; the translation route also where
+`settings.example_translation` is off.
 """
 
 from contextlib import contextmanager
@@ -13,12 +14,19 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from auth.dependencies import get_current_user
 from core.database import get_db
 from examples import service
-from examples.schemas import ExampleLimitsOut, ExampleOut, ExampleRequest
+from examples.failures import AIError
+from examples.http_errors import STATUS_FOR_AI_ERROR
+from examples.schemas import ExampleLimitsOut, ExampleOut, ExampleRequest, TranslationOut, TranslationRequest
 from settings import settings
 
 
 def require_example_generation():
     if not settings.example_generators:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not Found")
+
+
+def require_translation():
+    if not settings.example_translation:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not Found")
 
 
@@ -37,7 +45,7 @@ _STATUS_FOR_ERROR: dict[type[service.ExamplesError], int] = {
 
 @contextmanager
 def _http_errors():
-    """Turn an `ExamplesError` into an `HTTPException`; an unmapped one becomes a 500.
+    """Turn an `ExamplesError` or an `AIError` into an `HTTPException`; an unmapped one becomes a 500.
 
     The per-minute and daily limits say in `Retry-After` how long to wait.
     """
@@ -49,6 +57,10 @@ def _http_errors():
             status_code=_STATUS_FOR_ERROR.get(type(exc), status.HTTP_500_INTERNAL_SERVER_ERROR),
             detail=str(exc),
             headers={"Retry-After": str(retry_after)} if retry_after is not None else None,
+        ) from exc
+    except AIError as exc:
+        raise HTTPException(
+            status_code=STATUS_FOR_AI_ERROR.get(type(exc), status.HTTP_500_INTERNAL_SERVER_ERROR), detail=str(exc)
         ) from exc
 
 
@@ -81,6 +93,30 @@ async def generate_example(
             existing_examples=payload.existing_examples,
         )
     return ExampleOut(text=example.text, translation=example.translation, examples_left=example.examples_left)
+
+
+@router.post("/translate", response_model=TranslationOut, dependencies=[Depends(require_translation)])
+async def translate_example(payload: TranslationRequest, current_user=Depends(get_current_user)):
+    """The English translation of an example of a word in Spanish or Korean, by AI. Nothing is saved.
+
+    A body rather than a word id: the word form may not be saved yet. All the
+    word's definitions tell the AI which sense the example uses. `rejected`,
+    the last translation the user got for this example, asks for a different one.
+
+    422 for English, or if the AI answered without a usable translation; 503
+    if it's busy, 504 if it timed out, 502 if it failed. Not limited: example
+    translation is for private deployments only.
+    """
+    with _http_errors():
+        translation = await service.translate(
+            name=payload.name,
+            language=payload.language,
+            fl=payload.fl,
+            definitions=payload.definitions,
+            text=payload.text,
+            rejected=payload.rejected,
+        )
+    return TranslationOut(translation=translation)
 
 
 @router.get("/limits", response_model=ExampleLimitsOut)

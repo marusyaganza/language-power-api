@@ -111,6 +111,10 @@ class Settings(BaseSettings):
     daily_examples_per_language: PositiveInt | None = None
     # Per account, against repeated clicks.
     example_requests_per_minute: PositiveInt | None = None
+    # Translating an example into English with AI, on the same engine as
+    # example generation (it needs EXAMPLE_GENERATORS), for private deployments
+    # only (see the check below). Off: its route answers 404.
+    example_translation: bool = False
 
     # Texts to read and learn words from, for private deployments only (see the
     # check below): they hold song lyrics and subtitles, fine for one person's
@@ -178,6 +182,24 @@ class Settings(BaseSettings):
         """
         if self.texts_enabled and self.signup_enabled and not self.use_mocks:
             raise ValueError("Texts are for private deployments only: turn off TEXTS_ENABLED or SIGNUP_ENABLED")
+        return self
+
+    @model_validator(mode="after")
+    def translation_only_on_private_deployments(self) -> Self:
+        """Refuse to start with example translation on a public deployment, or without an engine.
+
+        It has no limits: it's for one person's study, where Cloudflare's free
+        allowance is enough. Open signup with real APIs is the public demo; with
+        mocks (tests, local development) nobody else uses the app.
+        """
+        if not self.example_translation:
+            return self
+        if not self.example_generators:
+            raise ValueError("EXAMPLE_TRANSLATION needs EXAMPLE_GENERATORS: it uses the same AI engine")
+        if self.signup_enabled and not self.use_mocks:
+            raise ValueError(
+                "Example translation is for private deployments only: turn off EXAMPLE_TRANSLATION or SIGNUP_ENABLED"
+            )
         return self
 
     @model_validator(mode="after")
