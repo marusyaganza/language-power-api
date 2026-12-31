@@ -2,7 +2,9 @@
 
 [![CI](https://github.com/marusyaganza/language-power-api/actions/workflows/ci.yml/badge.svg)](https://github.com/marusyaganza/language-power-api/actions/workflows/ci.yml)
 
-Third version of the Language Power application: a vocabulary trainer for English and Spanish, with Korean in beta. This repository is its backend, a FastAPI service with PostgreSQL, Redis and session-based authentication. Users look up words in Merriam-Webster dictionaries (and, for Korean, in a learners' dictionary imported into PostgreSQL), save them to a personal vocabulary, and practise them in games scheduled by spaced repetition. I built both halves: this API and the React + TypeScript frontend, which lives in a [separate repository](https://github.com/marusyaganza/language-power-client).
+Language Power is a spaced-repetition language-learning app: a FastAPI, PostgreSQL and Redis backend (this repo) with a [React + TypeScript client](https://github.com/marusyaganza/language-power-client).
+
+Third version of the Language Power application: a vocabulary trainer for English and Spanish, with Korean in beta. This repository is its backend, a FastAPI service with PostgreSQL, Redis and session-based authentication. Users look up words in Merriam-Webster dictionaries (and, for Korean, in a learners' dictionary imported into PostgreSQL), save them to a personal vocabulary, and practise them in games timed by a custom spaced-repetition scheduler. I built both halves: this API and the React + TypeScript frontend, which lives in a [separate repository](https://github.com/marusyaganza/language-power-client).
 
 **Live demo: [language-power.netlify.app](https://language-power.netlify.app/)**. Sign up with any email address; demo accounts are deleted after 24 hours. See [Demo](#demo) for the limits.
 
@@ -52,7 +54,7 @@ The app shows how many searches and AI examples are left, and explains the limit
 - AI translation of examples (private deployment only): translate a Spanish or Korean example into English, and check it before saving
 - Texts (private deployment only): save subtitles, lyrics or a dialogue to read and learn words from, with a word form filled by AI from a phrase in the text
 
-The spaced repetition is a simplified scheduler inspired by Anki's learning steps and intervals, not a reproduction of its algorithm. The games, their rules and the scheduling are described in [docs/games.md](docs/games.md).
+The custom spaced-repetition scheduler is a simplified one, inspired by Anki's learning steps and intervals, not a reproduction of its algorithm. The games, their rules and the scheduling are described in [docs/games.md](docs/games.md).
 
 ## Architecture
 
