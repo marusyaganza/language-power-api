@@ -30,6 +30,7 @@ Feature modules are split into these layers. `words`, `games` and `texts` have a
 - **Tests never call real APIs.** `tests/conftest.py` forces mocks and stops the run if a real provider is configured. API tests run against real PostgreSQL and Redis, not mocks of them. Test what is likely to break; don't chase coverage.
 - **Scripts** (`games/seed.py`, `dictionary/ko/import_krdict.py`) commit on their own; the one-commit-per-write rule is for the API.
 - **Model changes come with an Alembic migration.** The API tests run every migration.
+- **Diagrams:** the README's Mermaid diagrams (architecture, deployment) are the same in both repos (this one and [language-power-client](https://github.com/marusyaganza/language-power-client)). A change that adds or removes a service, or changes which deployment uses it, updates them in both.
 - **Scope:** a change touches only what its task needs. Mention unrelated problems instead of fixing them.
 
 ## Reviewing

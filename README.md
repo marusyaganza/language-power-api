@@ -58,7 +58,41 @@ The custom spaced-repetition scheduler is a simplified one, inspired by Anki's l
 
 ## Architecture
 
-![Architecture diagram: a React client calls the FastAPI app over HTTPS with a session cookie; the app stores auth and game sessions in Redis, users, words and learning progress in PostgreSQL, and looks words up in the Merriam-Webster Dictionary API, which tests and local development replace with made-up entries in the same format.](docs/architecture.png)
+```mermaid
+flowchart LR
+  accTitle: Architecture
+  accDescr: A React client calls the FastAPI app over HTTPS with a session cookie. The app keeps auth and game sessions in Redis, and users, words, learning progress and the Korean dictionary in PostgreSQL. It looks words up in the Merriam-Webster API and writes example sentences with Cloudflare Workers AI. On the private deployment only, it also uses Google Cloud Text-to-Speech, Pixabay and Cloud Storage.
+
+  client["<b>React client</b><br/>TanStack Query"]
+  api["<b>FastAPI</b><br/>routers → services<br/>→ repositories<br/>SQLAlchemy 2.0, Alembic<br/>custom spaced-repetition<br/>scheduler"]
+  redis["<b>Redis</b><br/>auth and game sessions"]
+  postgres["<b>PostgreSQL</b><br/>users, words, progress<br/>Korean dictionary (beta)"]
+  mw["<b>Merriam-Webster API</b><br/>English and Spanish"]
+  cloudflare["<b>Cloudflare Workers AI</b><br/>example sentences (beta)"]
+  private["<b>Private deployment only</b><br/>Google Text-to-Speech: audio<br/>Pixabay: image search<br/>Cloud Storage: saved files<br/>(audio and images in beta)"]
+
+  client -->|"HTTPS / JSON,<br/>session cookie"| api
+  api --> redis
+  api --> postgres
+  api --> mw
+  api --> cloudflare
+  api -.-> private
+
+  classDef client fill:#d0bfff,stroke:#1e1e1e,color:#1e1e1e
+  classDef api fill:#b2f2bb,stroke:#1e1e1e,color:#1e1e1e
+  classDef redis fill:#ffc9c9,stroke:#1e1e1e,color:#1e1e1e
+  classDef postgres fill:#a5d8ff,stroke:#1e1e1e,color:#1e1e1e
+  classDef outside fill:#ffec99,stroke:#1e1e1e,color:#1e1e1e
+  classDef oneOnly fill:#ffec99,stroke:#1e1e1e,color:#1e1e1e,stroke-dasharray:6 4
+  class client client
+  class api api
+  class redis redis
+  class postgres postgres
+  class mw,cloudflare outside
+  class private oneOnly
+```
+
+Dashed boxes and arrows exist on one deployment only.
 
 `words`, `games` and `texts` are split into three layers, and the other modules use the ones they need:
 
@@ -112,7 +146,7 @@ Some rules hold everywhere:
 | `dictionary/fixtures/` | Made-up entries in each source's format, with sample audio and pictures, for tests and local development ([fixtures/README.md](dictionary/fixtures/README.md)) |
 | `alembic/` | Database migrations |
 | `tests/` | Unit tests (`tests/unit`) and API tests against real Postgres and Redis (`tests/api`) |
-| `docs/` | Games API documentation, every setting (`configuration.md`) and the diagrams |
+| `docs/` | Games API documentation and every setting (`configuration.md`) |
 | `deploy/`, `Dockerfile`, `docker-entrypoint.sh` | Container image and Cloud Run settings |
 | `.github/workflows/` | CI and the deploy workflow |
 
@@ -239,7 +273,50 @@ The API is built for the Language Power frontend only. [docs/games.md](docs/game
 
 ## Deployment
 
-![Deployment diagram: the browser loads the React build from Netlify, which proxies /api/* to the API container on Google Cloud Run; the API uses Neon for PostgreSQL, Upstash for Redis, and the Merriam-Webster API.](docs/deployment.png)
+```mermaid
+flowchart TB
+  accTitle: Deployment
+  accDescr: The browser loads the React build from Netlify, which signs and proxies /api/* to the API container on Google Cloud Run. The API uses Neon for PostgreSQL, Upstash for Redis, the Merriam-Webster API and Cloudflare Workers AI. The private deployment adds Google Cloud Text-to-Speech, Cloud Storage and Pixabay, and the demo adds Sentry. GitHub Actions tests, builds and deploys the image.
+
+  browser["<b>Browser</b>"]
+  netlify["<b>Netlify</b><br/>React build (static files)<br/>signs and proxies /api/*"]
+  actions["<b>GitHub Actions</b><br/>tests → build → deploy<br/>started by hand"]
+  run["<b>Google Cloud Run</b><br/>API container<br/>max 1 instance<br/>on start: migrations →<br/>seed games → uvicorn"]
+  upstash["<b>Upstash</b><br/>Redis, TLS"]
+  neon["<b>Neon</b><br/>PostgreSQL"]
+  apis["<b>Outside APIs</b><br/>Merriam-Webster<br/>Cloudflare Workers AI"]
+  extra["<b>Private features</b><br/>Google Text-to-Speech<br/>Cloud Storage<br/>Pixabay"]
+  sentry["<b>Sentry</b><br/>error reports"]
+
+  browser --> netlify
+  netlify -->|"/api/* (same origin)"| run
+  actions -->|"Workload Identity<br/>Federation"| run
+  run --> upstash
+  run --> neon
+  run --> apis
+  run -.->|"private only"| extra
+  run -.->|"demo only"| sentry
+  netlify -.->|"/sentry, demo only"| sentry
+
+  classDef client fill:#d0bfff,stroke:#1e1e1e,color:#1e1e1e
+  classDef api fill:#b2f2bb,stroke:#1e1e1e,color:#1e1e1e
+  classDef redis fill:#ffc9c9,stroke:#1e1e1e,color:#1e1e1e
+  classDef postgres fill:#a5d8ff,stroke:#1e1e1e,color:#1e1e1e
+  classDef outside fill:#ffec99,stroke:#1e1e1e,color:#1e1e1e
+  classDef browser fill:#99e9f2,stroke:#1e1e1e,color:#1e1e1e
+  classDef oneOnly fill:#ffec99,stroke:#1e1e1e,color:#1e1e1e,stroke-dasharray:6 4
+  classDef ci fill:#e9ecef,stroke:#1e1e1e,color:#1e1e1e
+  class browser browser
+  class netlify client
+  class actions ci
+  class run api
+  class upstash redis
+  class neon postgres
+  class apis outside
+  class extra,sentry oneOnly
+```
+
+Dashed boxes and arrows exist on one deployment only. The public demo and the private deployment run the same code, each with its own Google Cloud project, database, Redis and secrets.
 
 The browser only ever talks to the Netlify origin, so the session cookie stays first-party (`SameSite=Lax`) and the API needs no CORS in production. Running a single instance keeps migrations on startup safe.
 
