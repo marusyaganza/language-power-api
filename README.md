@@ -4,6 +4,8 @@
 
 Third version of the Language Power application: a vocabulary trainer for English and Spanish, with Korean in beta. This repository is its backend, a FastAPI service with PostgreSQL, Redis and session-based authentication. Users look up words in Merriam-Webster dictionaries (and, for Korean, in a learners' dictionary imported into PostgreSQL), save them to a personal vocabulary, and practise them in games scheduled by spaced repetition. I built both halves: this API and the React + TypeScript frontend, which lives in a [separate repository](https://github.com/marusyaganza/language-power-client).
 
+**Live demo: [language-power.netlify.app](https://language-power.netlify.app/)**. Sign up with any email address; demo accounts are deleted after 24 hours. See [Demo](#demo) for the limits.
+
 ## Highlights
 
 - **Live and in use:** a [public demo](#demo) with per-account and daily limits, and a private deployment I use every day.
@@ -17,6 +19,7 @@ Third version of the Language Power application: a vocabulary trainer for Englis
 - In active development
 - Deployed privately for my own daily use, with signup closed
 - In beta: Korean and AI example sentences, on both deployments; audio generation and image search, which are still experimental, on the private deployment only
+- Also on the private deployment only: texts to read and learn words from, and AI translation of examples
 - Public demo: [language-power.netlify.app](https://language-power.netlify.app/); see [Demo](#demo)
 - Not a public production service
 
@@ -46,6 +49,8 @@ The app shows how many searches and AI examples are left, and explains the limit
 - Audio generation (beta, private deployment only): generate a saved word's pronunciation with Google Cloud Text-to-Speech, listen to it, try other voices, and keep it by saving the word
 - Image search (beta, private deployment only): search Pixabay for a picture of a saved word, starting from its English meaning, and keep one by saving the word
 - AI example sentences (beta): write an example for one definition of a word with Cloudflare Workers AI, with an English translation for Spanish and Korean, and edit it before saving; each click gives a different one. Allowed on a public deployment, but only with per-account and daily limits
+- AI translation of examples (private deployment only): translate a Spanish or Korean example into English, and check it before saving
+- Texts (private deployment only): save subtitles, lyrics or a dialogue to read and learn words from, with a word form filled by AI from a phrase in the text
 
 The spaced repetition is a simplified scheduler inspired by Anki's learning steps and intervals, not a reproduction of its algorithm. The games, their rules and the scheduling are described in [docs/games.md](docs/games.md).
 
@@ -266,6 +271,8 @@ AI example sentences are written by Cloudflare Workers AI when a user asks for o
 - Real dictionary lookups need your own Merriam-Webster API keys; mock mode only knows five made-up words per language.
 - Korean is in beta. A conjugated form the dictionary doesn't list (먹었어요 for 먹다) isn't found yet, and Korean entries have no audio or pictures of their own.
 - Audio generation is in beta, still experimental, and on the private deployment only. It runs by hand on the edit form, with Google Cloud Text-to-Speech as its one engine; when a word's generated audio is replaced, the old file stays in the bucket.
+- Image search, texts and AI translation of examples are on the private deployment only too, so the demo doesn't show them.
+- AI-written examples, translations and word forms can be wrong; each one is there to check and edit before saving.
 - Rate limits are counted in memory, which is exact only because each deployment runs a single instance.
 - The data model may still change.
 
