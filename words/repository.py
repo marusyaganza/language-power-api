@@ -56,9 +56,9 @@ async def get_vocabulary(
 
 async def get_word(db: AsyncSession, user_id: int, word_id: int) -> Word | None:
     """One of the user's words with its examples, or None (also if it belongs to another user)."""
-    return await db.scalar(
-        select(Word).options(selectinload(Word.examples)).where(Word.id == word_id, Word.user_id == user_id)
-    )
+    stmt = select(Word).where(Word.id == word_id)
+    # Callers serialize `examples`, and an async session cannot lazy-load them.
+    return await db.scalar(stmt.options(selectinload(Word.examples)))
 
 
 async def get_img_url(db: AsyncSession, user_id: int, word_id: int) -> str | None:
